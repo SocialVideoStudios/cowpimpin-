@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useAdmin, api, byId } from '../store';
 import { morningMessage } from '@/lib/morning-message';
-import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, ago, copyText, today } from '../ui';
+import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, ago, copyText, today, ask } from '../ui';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -90,11 +90,11 @@ function Texting({ canEdit, owner }) {
           {last && <p className="muted small">Last text: {new Date(last.at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}{last.ok ? (last.test ? ' (test)' : '') : ` · didn't send: ${last.error}`}</p>}
           <div className="btn-row">
             <Btn small onClick={() => act('test', {}, 'Sent. Check the phone.')} disabled={!!busy}>{busy === 'test' ? 'Sending…' : 'Send it now'}</Btn>
-            {owner && <Btn small kind="ghost" onClick={() => { if (confirm('Disconnect Twilio? The morning text will stop sending.')) act('disconnect', {}, 'Twilio disconnected.'); }} disabled={!!busy}>Disconnect</Btn>}
+            {owner && <Btn small kind="ghost" onClick={async () => { if ((await ask('Disconnect Twilio? The morning text will stop sending.'))) act('disconnect', {}, 'Twilio disconnected.'); }} disabled={!!busy}>Disconnect</Btn>}
           </div>
           <hr className="sep" />
           <p className="small"><strong>Daily schedule.</strong> {st.keyMade ? `Schedule key made ${new Date(st.keyMade).toLocaleDateString()}.` : 'Not set up yet.'}</p>
-          {owner && !key && <Btn small kind="ghost" onClick={async () => { if (st.keyMade && !confirm('Make a new key? The old one stops working.')) return; const r = await act('key'); if (r?.key) setKey(r.key); }} disabled={!!busy}>{st.keyMade ? 'Make a new schedule key' : 'Make the schedule key'}</Btn>}
+          {owner && !key && <Btn small kind="ghost" onClick={async () => { if (st.keyMade && !(await ask('Make a new key? The old one stops working.'))) return; const r = await act('key'); if (r?.key) setKey(r.key); }} disabled={!!busy}>{st.keyMade ? 'Make a new schedule key' : 'Make the schedule key'}</Btn>}
           {key && (
             <div className="keybox">
               <p className="small">Copy this now. It won't be shown again.</p>
@@ -172,7 +172,7 @@ function Team() {
             { key: 'a', label: '', w: '32%', render: (r) => (owner && r.role !== 'owner' ? (
               <span className="acts">
                 <button type="button" className="linkbtn" onClick={() => setReset(r)}>Reset password</button>
-                <button type="button" className="linkbtn muted-link" onClick={async () => { if (!confirm(`Remove ${r.name}? They won't be able to sign in.`)) return; try { await api(`/api/team/${r.id}`, { method: 'DELETE', body: {} }); say('Removed.'); load(); } catch (x) { say(x.message, true); } }}>Remove</button>
+                <button type="button" className="linkbtn muted-link" onClick={async () => { if (!(await ask(`Remove ${r.name}? They won't be able to sign in.`))) return; try { await api(`/api/team/${r.id}`, { method: 'DELETE', body: {} }); say('Removed.'); load(); } catch (x) { say(x.message, true); } }}>Remove</button>
               </span>) : null) },
           ]} />
       </Card>

@@ -581,3 +581,15 @@ button.quick:disabled{opacity:.7;cursor:default}
   .demo-row{margin-top:4px;padding:8px 12px}
   .me{padding-top:10px}
 }
+
+/* Branded confirm box, centered */
+.ask-back{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;background:rgba(35,27,21,.55);backdrop-filter:blur(2px);animation:ask-fade .15s ease}
+.ask{width:100%;max-width:400px;background:#fff;border-radius:18px;padding:26px 26px 22px;box-shadow:0 24px 60px rgba(35,27,21,.35);animation:ask-pop .18s cubic-bezier(.2,.8,.2,1)}
+.ask h2{margin:0;font:800 20px/1.25 var(--head);color:var(--ink)}
+.ask p{margin:10px 0 0;font-size:15px;line-height:1.5;color:#5E5247}
+.ask-acts{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.ask .btn-go-danger{background:#A3361C;border-color:#A3361C;color:#fff}
+.ask .btn-go-danger:hover{background:#86290F}
+@keyframes ask-fade{from{opacity:0}}
+@keyframes ask-pop{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@media (max-width:480px){.ask-acts{flex-direction:column-reverse}.ask-acts .btn{width:100%;justify-content:center}}

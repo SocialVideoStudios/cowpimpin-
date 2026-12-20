@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Ctx, api, TABLE_NAMES } from './store';
-import { Btn, Toast } from './ui';
+import { Btn, Toast, ask, AskHost } from './ui';
 import Dashboard from './screens/Dashboard';
 import Listings from './screens/Listings';
 import Buyers from './screens/Buyers';
@@ -224,9 +224,9 @@ function Shell({ user, onSignOut }) {
   // Example data: adds made-up records (all marked as examples) or removes exactly those.
   const toggleDemo = async () => {
     const turnOn = !demo.on;
-    const ok = window.confirm(turnOn
-      ? 'Add example data? This adds 20 listings at every stage, 20 buyers, 20 referrers, sellers, leads, deals, loads and payouts, all made up and marked as examples. Example people are never texted. Turn it off anytime to remove all of it.'
-      : 'Remove the example data? Every example record goes, plus anything added since that is tied to an example (like a note on an example buyer). Real records stay.');
+    const ok = await ask(turnOn
+      ? { title: 'Add example data?', body: "Fills the manager with made-up listings, buyers, referrers and deals so you can see how it all works. Turn it off anytime to remove it.", ok: 'Add example data', cancel: 'Not now' }
+      : { title: 'Remove example data?', body: 'Every example record goes. Your real records stay.', ok: 'Remove it', cancel: 'Keep it', danger: true });
     if (!ok) return;
     setDemo((p) => ({ ...p, busy: true }));
     try {
@@ -304,6 +304,7 @@ function Shell({ user, onSignOut }) {
         </main>
       </div>
       <Toast msg={toast} />
+      <AskHost />
     </Ctx.Provider>
   );
 }

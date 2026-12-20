@@ -3,7 +3,7 @@
 // Clay calls them, then makes them a client. Their referrer follows them to the sale and the fee.
 import { useState } from 'react';
 import { useAdmin, findDuplicate, leadMatches, FINDERS_FEE } from '../store';
-import { PageHead, Badge, Btn, Modal, RecordForm, ago, telHref, smsHref, downloadCsv, today } from '../ui';
+import { PageHead, Badge, Btn, Modal, RecordForm, ago, telHref, smsHref, downloadCsv, today, ask } from '../ui';
 import { LEAD_FIELDS, BUYER_QUICK_FIELDS, SELLER_FIELDS } from '../forms';
 import { HY_MANAGE } from '../shared';
 
@@ -85,7 +85,7 @@ export default function Leads() {
         <Modal title={edit.id ? 'Lead' : 'Add a lead'} onClose={() => setEdit(null)}>
           <RecordForm fields={[...LEAD_FIELDS, ...(edit.id ? [{ k: 'status', label: 'Stage', type: 'seg', options: ['New', 'Called', 'Won', 'Lost'].map((x) => ({ value: x, label: STAGE_LABEL[x] })) }] : [])]}
             initial={edit.id ? { ...edit, kind: edit.kind || 'Buyer' } : { kind: 'Buyer', referrer: 'None', status: 'New' }} onCancel={() => setEdit(null)} submitLabel="Save lead"
-            danger={edit.id ? <Btn kind="danger" onClick={async () => { if (confirm(`Delete the lead for ${edit.name}? Use this for spam or mistakes. To keep a record, choose Passed instead. This can't be undone.`)) { await remove('leads', edit.id); say('Lead deleted.'); setEdit(null); } }}>Delete lead</Btn> : null}
+            danger={edit.id ? <Btn kind="danger" onClick={async () => { if ((await ask(`Delete the lead for ${edit.name}? Use this for spam or mistakes. To keep a record, choose Passed instead. This can't be undone.`))) { await remove('leads', edit.id); say('Lead deleted.'); setEdit(null); } }}>Delete lead</Btn> : null}
             onSubmit={async (v) => {
               if (edit.id) await update('leads', edit.id, v); else await create('leads', v);
               say('Lead saved.'); setEdit(null);

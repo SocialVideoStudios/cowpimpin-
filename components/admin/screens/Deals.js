@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useAdmin, byId, dealTotal, referralFee, dealProfit } from '../store';
-import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Field, money, shortDate, today, smsHref, downloadCsv } from '../ui';
+import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Field, money, shortDate, today, smsHref, downloadCsv, ask } from '../ui';
 import { HY_MANAGE } from '../shared';
 import { dealFields, loadFields } from '../forms';
 
@@ -134,7 +134,7 @@ function DealEditor({ deal, onClose, onScheduleLoad }) {
             <p className="muted small">Clay and Laura set this checklist in Settings. Papers needed vary by state.</p>
           </fieldset>
         )}
-        danger={deal ? <Btn kind="danger" onClick={async () => { if (confirm('Delete this deal? Its loads go too.')) { await remove('deals', deal.id); say('Deal deleted.'); onClose(); } }}>Delete</Btn> : null}
+        danger={deal ? <Btn kind="danger" onClick={async () => { if ((await ask('Delete this deal? Its loads go too.'))) { await remove('deals', deal.id); say('Deal deleted.'); onClose(); } }}>Delete</Btn> : null}
         extra={deal && stage !== 'Offer' ? (
           data.loads.some((x) => x.deal_id === deal.id)
             ? <p className="muted small">Load scheduled. See it on the Deliveries tab.</p>

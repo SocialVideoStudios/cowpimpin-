@@ -2,7 +2,7 @@
 // Referrals: the people who send Clay buyers, what they sent, and the $50-a-head finder's fee he owes them.
 import { useMemo, useState } from 'react';
 import { useAdmin, byId, referralPayout, FINDERS_FEE } from '../store';
-import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, money, shortDate, today, telHref, downloadCsv, RemoveLink } from '../ui';
+import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, money, shortDate, today, telHref, downloadCsv, RemoveLink, ask } from '../ui';
 import BuyerPicker from '../buyer-picker';
 
 const STATUS = ['Waiting on sale', 'To pay', 'Paid'];
@@ -126,7 +126,7 @@ function ReferrerForm({ referrer, onClose }) {
         </div>
         {err && <p className="form-err" role="alert">{err}</p>}
         <div className="form-actions">
-          {referrer.id && <Btn kind="danger" onClick={async () => { if (confirm(refRemoveText(referrer, data))) { await remove('referrers', referrer.id); say(`${referrer.name} removed.`); onClose(); } }}>Remove referrer</Btn>}
+          {referrer.id && <Btn kind="danger" onClick={async () => { if ((await ask(refRemoveText(referrer, data)))) { await remove('referrers', referrer.id); say(`${referrer.name} removed.`); onClose(); } }}>Remove referrer</Btn>}
           <span className="spacer" /><Btn kind="ghost" onClick={onClose}>Cancel</Btn><button className="btn btn-primary" type="submit">{referrer.id ? 'Save' : 'Add referrer'}</button>
         </div>
       </form>
@@ -188,7 +188,7 @@ function ReferralForm({ referral, onClose, onAddReferrer }) {
         <p className="sale-total">Payout: <strong>{money(payout)}</strong> <span className="muted small">({v.head || 0} head × {money(Number(v.rate) || FINDERS_FEE)})</span></p>
         {err && <p className="form-err" role="alert">{err}</p>}
         <div className="form-actions">
-          {referral.id && !referral.deal_id && <Btn kind="danger" onClick={async () => { if (confirm('Delete this referral?')) { await remove('referrals', referral.id); say('Deleted.'); onClose(); } }}>Delete</Btn>}
+          {referral.id && !referral.deal_id && <Btn kind="danger" onClick={async () => { if ((await ask('Delete this referral?'))) { await remove('referrals', referral.id); say('Deleted.'); onClose(); } }}>Delete</Btn>}
           <span className="spacer" /><Btn kind="ghost" onClick={onClose}>Cancel</Btn><button className="btn btn-primary" type="submit">{referral.id ? 'Save' : 'Record referral'}</button>
         </div>
       </form>

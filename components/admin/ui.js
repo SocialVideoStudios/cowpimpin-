@@ -333,7 +333,53 @@ export function RemoveLink({ confirmText, onRemove, label = 'Remove', ariaLabel 
   return (
     <button type="button" className="linkbtn danger-link small" aria-label={ariaLabel} title={ariaLabel} onClick={async (e) => {
       e.stopPropagation();
-      if (window.confirm(confirmText)) await onRemove();
+      if (await ask(confirmText)) await onRemove();
     }}>{label}</button>
+  );
+}
+
+// Branded "are you sure?" box, centered on screen. Use anywhere: if (await ask('Delete this note?')) …
+// A string like "Remove Joe? Their notes go too." becomes the title "Remove Joe?" and one line under it.
+export function ask(opts) {
+  const o = typeof opts === 'string' ? splitAsk(opts) : { ...opts };
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  return new Promise((resolve) => window.dispatchEvent(new CustomEvent('cp-ask', { detail: { ...o, resolve } })));
+}
+function splitAsk(text) {
+  const i = text.indexOf('?');
+  const title = i > 0 ? text.slice(0, i + 1) : text;
+  const body = i > 0 ? text.slice(i + 1).trim() : '';
+  const verb = (title.match(/^(Remove|Delete|Disconnect|Make|Add|Turn)\b/) || [])[1];
+  return { title, body, ok: verb || 'OK', danger: /^(Remove|Delete|Disconnect)$/.test(verb || '') };
+}
+
+export function AskHost() {
+  const [q, setQ] = useState(null);
+  const okRef = useRef(null);
+  useEffect(() => {
+    const on = (e) => setQ(e.detail);
+    window.addEventListener('cp-ask', on);
+    return () => window.removeEventListener('cp-ask', on);
+  }, []);
+  useEffect(() => {
+    if (!q) return undefined;
+    okRef.current?.focus();
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); done(false); } };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!q) return null;
+  function done(v) { q.resolve(v); setQ(null); }
+  return (
+    <div className="ask-back" onMouseDown={(e) => { if (e.target === e.currentTarget) done(false); }}>
+      <div className="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-t" aria-describedby={q.body ? 'ask-b' : undefined}>
+        <h2 id="ask-t">{q.title}</h2>
+        {q.body && <p id="ask-b">{q.body}</p>}
+        <div className="ask-acts">
+          <button type="button" className="btn btn-ghost" onClick={() => done(false)}>{q.cancel || 'Cancel'}</button>
+          <button type="button" ref={okRef} className={`btn ${q.danger ? 'btn-go-danger' : 'btn-primary'}`} onClick={() => done(true)}>{q.ok || 'OK'}</button>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useAdmin } from './store';
-import { Modal, RecordForm, Badge, STATUS_KIND, Btn, today, shortDate, copyText } from './ui';
+import { Modal, RecordForm, Badge, STATUS_KIND, Btn, today, shortDate, copyText, ask } from './ui';
 import { LISTING_FIELDS, BROKER_LISTING_FIELDS } from './forms';
 
 // Where Clay adds and edits listings.
@@ -60,7 +60,7 @@ export function ListingEditor({ listing, prefill, onClose, onSaved }) {
     onClose();
   }
   async function del() {
-    if (!confirm(`Delete "${listing.name}"? This can't be undone.`)) return;
+    if (!(await ask(`Delete "${listing.name}"? This can't be undone.`))) return;
     try { await remove('listings', listing.id); say('Listing deleted.'); onClose(); } catch (e) { say(e.message, true); }
   }
 

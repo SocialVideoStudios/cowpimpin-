@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useAdmin, matchLevel, dealTotal, lastTalk, byId } from '../store';
 import ListingPanel from '../listing-panel';
-import { PageHead, Stat, Card, Table, Badge, Btn, Empty, Modal, RecordForm, money, shortDate, telHref, smsHref, ago, listOf } from '../ui';
+import { PageHead, Stat, Card, Table, Badge, Btn, Empty, Modal, RecordForm, money, shortDate, telHref, smsHref, ago, listOf, ask } from '../ui';
 import { BUYER_FIELDS } from '../forms';
 
 export default function BuyerProfile({ id }) {
@@ -37,7 +37,7 @@ export default function BuyerProfile({ id }) {
     try { await create('buyer_notes', { buyer_id: b.id, author: user.name.split(' ')[0], body: note.trim() }); setNote(''); say('Note saved.'); } catch (x) { say(x.message, true); }
   }
   async function del() {
-    if (!confirm(`Remove ${b.name} as a buyer? Their notes go too. Past sales stay on record without a buyer name. This can't be undone.`)) return;
+    if (!(await ask(`Remove ${b.name} as a buyer? Their notes go too. Past sales stay on record without a buyer name. This can't be undone.`))) return;
     await remove('buyers', b.id); say(`${b.name} removed.`); go('/admin/buyers');
   }
 
@@ -93,7 +93,7 @@ export default function BuyerProfile({ id }) {
                   <li key={t.key} className={`tl-${t.kind}`}>
                     <span className="tl-dot" aria-hidden="true" />
                     <div><span className="tl-what">{t.what}</span><span className="muted small block">{t.who ? `${t.who} · ` : ''}{ago(t.at)}</span>
-                      {t.noteId && <button type="button" className="linkbtn muted-link small" onClick={async () => { if (confirm('Delete this note?')) await remove('buyer_notes', t.noteId); }}>Delete</button>}</div>
+                      {t.noteId && <button type="button" className="linkbtn muted-link small" onClick={async () => { if ((await ask('Delete this note?'))) await remove('buyer_notes', t.noteId); }}>Delete</button>}</div>
                   </li>
                 ))}
               </ul>

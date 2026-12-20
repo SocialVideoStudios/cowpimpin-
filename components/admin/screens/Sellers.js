@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useAdmin, byId, monthStart, dealTotal } from '../store';
-import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, money, shortDate, today, copyText, ago, telHref, RemoveLink } from '../ui';
+import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, money, shortDate, today, copyText, ago, telHref, RemoveLink, ask } from '../ui';
 import { HY_MANAGE } from '../shared';
 import { SELLER_FIELDS, purchaseFields } from '../forms';
 
@@ -134,14 +134,14 @@ export default function Sellers() {
       {sellerEdit && (
         <Modal title={sellerEdit.id ? 'Edit seller' : 'Add a seller'} onClose={() => setSellerEdit(null)}>
           <RecordForm fields={SELLER_FIELDS} initial={sellerEdit} onCancel={() => setSellerEdit(null)} submitLabel="Save seller"
-            danger={sellerEdit.id ? <Btn kind="danger" onClick={async () => { if (confirm(`Remove ${sellerEdit.name} as a seller? Their listings and payment records stay, without a seller name. This can't be undone.`)) { await remove('sellers', sellerEdit.id); say(`${sellerEdit.name} removed.`); setSellerEdit(null); } }}>Remove seller</Btn> : null}
+            danger={sellerEdit.id ? <Btn kind="danger" onClick={async () => { if ((await ask(`Remove ${sellerEdit.name} as a seller? Their listings and payment records stay, without a seller name. This can't be undone.`))) { await remove('sellers', sellerEdit.id); say(`${sellerEdit.name} removed.`); setSellerEdit(null); } }}>Remove seller</Btn> : null}
             onSubmit={async (v) => { if (sellerEdit.id) await update('sellers', sellerEdit.id, v); else await create('sellers', v); say('Seller saved.'); setSellerEdit(null); }} />
         </Modal>
       )}
       {purchaseEdit && (
         <Modal title={purchaseEdit.id ? 'Edit payment' : 'Record a payment'} onClose={() => setPurchaseEdit(null)} wide>
           <RecordForm fields={[...purchaseFields(data.sellers, data.listings), { k: 'paid_on', label: 'Paid on', type: 'date', half: true }]} initial={purchaseEdit.id ? purchaseEdit : { bought_on: today() }} onCancel={() => setPurchaseEdit(null)} submitLabel="Save"
-            danger={purchaseEdit.id ? <Btn kind="danger" onClick={async () => { if (confirm('Delete this payment record?')) { await remove('purchases', purchaseEdit.id); setPurchaseEdit(null); } }}>Delete</Btn> : null}
+            danger={purchaseEdit.id ? <Btn kind="danger" onClick={async () => { if ((await ask('Delete this payment record?'))) { await remove('purchases', purchaseEdit.id); setPurchaseEdit(null); } }}>Delete</Btn> : null}
             onSubmit={async (v) => { if (purchaseEdit.id) await update('purchases', purchaseEdit.id, v); else await create('purchases', v); say('Saved.'); setPurchaseEdit(null); }} />
         </Modal>
       )}
