@@ -129,6 +129,7 @@ function Shell({ user, onSignOut }) {
   const [toast, setToast] = useState(null);
   const [menu, setMenu] = useState(false);
   const [hy, setHy] = useState({ busy: false });
+  const [demo, setDemo] = useState({ on: false, busy: false });
 
   const say = useCallback((text, bad = false) => {
     setToast({ text, bad });
@@ -147,6 +148,7 @@ function Shell({ user, onSignOut }) {
       setData(Object.fromEntries(TABLE_NAMES.map((t, i) => [t, results[i].rows])));
       const s = await api('/api/settings');
       setSettings(s.settings);
+      api('/api/demo').then((d) => setDemo((p) => ({ ...p, on: Boolean(d.on) }))).catch(() => {});
       setLoaded(true);
       setLoadErr('');
     } catch (e) {
@@ -219,6 +221,22 @@ function Shell({ user, onSignOut }) {
   };
   const badge = { listings: counts.listings, leads: counts.leads ? `${counts.leads} new` : '', buyers: counts.buyers ? `${counts.buyers} to call` : '', referrals: counts.referrals ? `${counts.referrals} to pay` : '' };
 
+  // Example data: adds made-up records (all marked as examples) or removes exactly those.
+  const toggleDemo = async () => {
+    const turnOn = !demo.on;
+    const ok = window.confirm(turnOn
+      ? 'Add example data? This adds 20 listings at every stage, 20 buyers, 20 referrers, sellers, leads, deals, loads and payouts, all made up and marked as examples. Example people are never texted. Turn it off anytime to remove all of it.'
+      : 'Remove the example data? Every example record goes, plus anything added since that is tied to an example (like a note on an example buyer). Real records stay.');
+    if (!ok) return;
+    setDemo((p) => ({ ...p, busy: true }));
+    try {
+      const d = await api('/api/demo', { method: 'POST', body: { on: turnOn } });
+      setDemo({ on: Boolean(d.on), busy: false });
+      await loadAll();
+      say(turnOn ? 'Example data added. Look around: Pipeline, Buyers, Referrals, Money.' : 'Example data removed.');
+    } catch (e) { setDemo((p) => ({ ...p, busy: false })); say(e.message, true); }
+  };
+
   async function signOut() {
     await api('/api/auth', { method: 'POST', body: { action: 'logout' } }).catch(() => {});
     onSignOut();
@@ -263,13 +281,27 @@ function Shell({ user, onSignOut }) {
               </div>
             ))}
           </nav>
+          <div className="demo-row">
+            <span className="demo-txt"><span className="demo-l">Example data</span><span className="demo-s">{demo.busy ? (demo.on ? 'Removing…' : 'Adding…') : demo.on ? 'On: made-up records' : 'See how it all works'}</span></span>
+            {['owner', 'admin'].includes(user.role) ? (
+              <button type="button" role="switch" aria-checked={demo.on} aria-label="Example data" disabled={demo.busy} className={`switch${demo.on ? ' on' : ''}`} onClick={toggleDemo}><span /></button>
+            ) : <span className="demo-s">{demo.on ? 'On' : 'Off'}</span>}
+          </div>
           <div className="me">
             <span className="avatar">{user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>
             <span className="me-txt"><span className="me-name">{user.name}</span><span className="me-role">{user.role[0].toUpperCase() + user.role.slice(1)}</span></span>
             <button type="button" className="signout" onClick={signOut}>Sign out</button>
           </div>
         </aside>
-        <main className="main">{screen}</main>
+        <main className="main">
+          {demo.on && (
+            <div className="demo-banner" role="status">
+              <strong>Example data is on.</strong> The listings, buyers, sellers, referrers and deals marked as examples are made up, to show how the manager is used. Clay's real records are still here too.
+              {['owner', 'admin'].includes(user.role) && <button type="button" className="linkbtn" disabled={demo.busy} onClick={toggleDemo}>Turn it off</button>}
+            </div>
+          )}
+          {screen}
+        </main>
       </div>
       <Toast msg={toast} />
     </Ctx.Provider>

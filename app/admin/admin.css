@@ -556,3 +556,28 @@ button.quick:disabled{opacity:.7;cursor:default}
 .buyer-card .li-top{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;text-align:left}
 .buyer-card .li-top > :first-child{margin-right:auto;text-align:left}
 .buyer-card .li-top > :only-child{margin-left:0}
+
+/* Example data switch and banner */
+.demo-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 0;padding:10px 12px;border:1px solid rgba(231,220,207,.18);border-radius:12px}
+.demo-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.demo-l{font:700 13px var(--head);color:#F3EFE8}
+.demo-s{font-size:11.5px;color:#BFAF9F}
+.switch{position:relative;flex:none;width:44px;height:26px;border-radius:13px;border:0;background:rgba(231,220,207,.25);cursor:pointer;transition:background .2s}
+.switch span{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch.on{background:var(--rust,#B4532A)}
+.switch.on span{transform:translateX(18px)}
+.switch:disabled{opacity:.6;cursor:wait}
+.switch:focus-visible{outline:2px solid #F3EFE8;outline-offset:2px}
+.demo-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:#FFF6E5;border:1px solid #EBCB8B;color:#5A4515;border-radius:12px;padding:10px 14px;margin-bottom:18px;font-size:14px}
+.demo-banner .linkbtn{margin-left:auto}
+@media (max-width:900px){.side .demo-row{display:none}.side.open .demo-row{display:flex}}
+@media (min-width:901px) and (max-height:1000px){
+  .side{gap:12px;padding:16px 14px}
+  .nav-link{padding:7px 12px}
+  .nav{gap:2px}
+  .nav-label{margin-top:2px}
+  .to-site{margin:0 0 4px;padding:7px 12px}
+  .quick{padding:10px}
+  .demo-row{margin-top:4px;padding:8px 12px}
+  .me{padding-top:10px}
+}

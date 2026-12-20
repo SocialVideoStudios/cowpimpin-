@@ -17,7 +17,7 @@ export const POST = adminRoute(async (req, { user }) => {
   const ids = [...new Set((Array.isArray(b.buyer_ids) ? b.buyer_ids : []).map((x) => parseInt(x, 10)).filter(Boolean))].slice(0, 200);
   if (!listingId || !ids.length) return fail('Pick at least one buyer.');
   const channel = ['Text', 'Email'].includes(b.channel) ? b.channel : 'Text';
-  const buyers = (await query('SELECT id, name, phone, no_texts FROM buyers WHERE id = ANY($1)', [ids])).rows;
+  const buyers = (await query('SELECT id, name, phone, no_texts, is_demo FROM buyers WHERE id = ANY($1)', [ids])).rows;
 
   const record = async (buyerId) => {
     await query(
@@ -37,6 +37,7 @@ export const POST = adminRoute(async (req, { user }) => {
   if (!message) return fail('Write the message first.');
   let sent = 0; let failed = 0; const problems = [];
   for (const x of buyers) {
+    if (x.is_demo) { await record(x.id); sent++; continue; } // example buyer: logged, never texted
     if (!x.phone || x.no_texts) { failed++; continue; }
     try {
       await sendSms(x.phone, `${message.replace(/\{first\}/g, first(x.name))}\n\nReply STOP to opt out.`);
