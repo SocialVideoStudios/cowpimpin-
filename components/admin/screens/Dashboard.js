@@ -25,7 +25,7 @@ export default function Dashboard() {
   const hyUnsold = [...new Map(data.deals.map((d) => needsHySold(d, byListing)).filter(Boolean).map((l) => [l.id, l])).values()];
   const toCall = [
     ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, name: t.person, phone: t.phone, href: '/admin/buyers', why: t.kind || 'Follow-up', note: t.reason, at: t.created_at })),
-    ...data.leads.filter((l) => l.status === 'New').map((l) => { const m = leadMatches(l, L); return { key: `l${l.id}`, name: l.name, phone: l.phone || l.referrer_phone, href: '/admin/leads', why: l.kind === 'Seller' ? 'Seller lead' : 'New lead', note: [l.wants, l.source].filter(Boolean).join(' · '), match: m.length ? m.map((x) => x.name).join(', ') : '', at: l.created_at }; }),
+    ...data.leads.filter((l) => l.status === 'New').map((l) => { const m = leadMatches(l, L); return { key: `l${l.id}`, name: l.name, phone: l.phone || l.referrer_phone, href: l.kind === 'Seller' ? '/admin/pipeline' : '/admin/pipeline?tab=buyers', why: l.kind === 'Seller' ? 'Seller lead' : 'New lead', note: [l.wants, l.source].filter(Boolean).join(' · '), match: m.length ? m.map((x) => x.name).join(', ') : '', at: l.created_at }; }),
   ];
   const newLeads = data.leads.filter((l) => l.status === 'New').length;
   const waitingPrice = data.tasks.filter((t) => !t.done && t.kind === 'Wants a price').length;
@@ -103,7 +103,7 @@ export default function Dashboard() {
           {shown.length > 8 && <div className="card-foot"><button type="button" className="linkbtn" onClick={() => go('/admin/listings')}>See all {shown.length} listings →</button></div>}
         </Card>
 
-        <Card className="narrow call-first" pad={false} title="To call today" right={<span className="head-links"><button type="button" className="linkbtn" onClick={() => go('/admin/leads')}>Leads</button><button type="button" className="linkbtn" onClick={() => go('/admin/buyers?show=call')}>Buyers</button></span>}>
+        <Card className="narrow call-first" pad={false} title="To call today" right={<span className="head-links"><button type="button" className="linkbtn" onClick={() => go('/admin/pipeline?tab=buyers')}>New leads</button><button type="button" className="linkbtn" onClick={() => go('/admin/buyers?show=call')}>Buyers</button></span>}>
           {toCall.length ? (
             <ul className="list">
               {toCall.slice(0, 6).map((c) => (
@@ -116,7 +116,7 @@ export default function Dashboard() {
               ))}
             </ul>
           ) : <Empty title="Nobody to call right now.">New leads and buyer matches show up here.</Empty>}
-          {toCall.length > 6 && <div className="card-foot muted small">+ {toCall.length - 6} more on Leads and Buyers</div>}
+          {toCall.length > 6 && <div className="card-foot muted small">+ {toCall.length - 6} more on the Pipeline and Buyers</div>}
         </Card>
       </div>
 

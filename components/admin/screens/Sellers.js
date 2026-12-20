@@ -93,7 +93,7 @@ export default function Sellers() {
         </>} />
 
       {newSellerLeads > 0 && (
-        <p className="note">{newSellerLeads} new seller lead{newSellerLeads > 1 ? 's' : ''} from the website. <a href="/admin/leads">Call them on Leads</a>, then make them a seller.</p>
+        <p className="note">{newSellerLeads} new seller lead{newSellerLeads > 1 ? 's' : ''} from the website. <a href="/admin/pipeline">They're on the Pipeline</a>, in the first column.</p>
       )}
 
       <section className="stats3">

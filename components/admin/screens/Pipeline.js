@@ -4,11 +4,12 @@
 // the sale, the load) ask for it, and cards move on their own when the work is recorded elsewhere.
 import { useMemo, useState } from 'react';
 import { useAdmin, findDuplicate, dealTotal, referralPayout } from '../store';
-import { PageHead, Btn, Modal, RecordForm, money, today, telHref, smsHref, ago } from '../ui';
+import { PageHead, Btn, Modal, RecordForm, Tabs, money, today, telHref, smsHref, ago } from '../ui';
 import { LEAD_FIELDS, loadFields } from '../forms';
 import { HY_MANAGE } from '../shared';
 import ListingPanel, { listingSale } from '../listing-panel';
-import { MakeClient } from './Leads';
+import BuyerLeads, { MakeClient } from './Leads';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { sellerPayouts, PaySeller } from './Sellers';
 import ActivityMap from '../activity-map';
 
@@ -69,7 +70,11 @@ export function cardInfo(c, data) {
   return { lead, listing, seller, sale, buyer, loads, purchases, refs, implied, why, idx };
 }
 
-export default function Pipeline() {
+export default function Pipeline({ initialTab }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const tab = initialTab || (params.get('tab') === 'buyers' ? 'buyers' : 'cattle');
+  const pickTab = (t) => router.replace(t === 'buyers' ? '/admin/pipeline?tab=buyers' : '/admin/pipeline');
   const { data, settings, create, update, say } = useAdmin();
   const [drag, setDrag] = useState(null);
   const [over, setOver] = useState(null);
@@ -127,11 +132,16 @@ export default function Pipeline() {
 
   return (
     <>
-      <PageHead title="Pipeline" sub="Every group of cattle, from the seller's first call to everyone paid. Drag a card along, or tap Next."
+      <PageHead title="Pipeline" sub={tab === 'buyers' ? 'New buyer inquiries, from first call to buyer. Drag a card along, or tap its buttons.' : "Every group of cattle, from the seller's first call to everyone paid. Drag a card along, or tap Next."}
         actions={<>
           <input type="search" className="search sm" placeholder="Search…" aria-label="Search the pipeline" value={q} onChange={(e) => setQ(e.target.value)} />
-          <Btn onClick={() => setAdding(true)}>+ Add a seller lead</Btn>
+          {tab === 'cattle' && <Btn onClick={() => setAdding(true)}>+ Add a seller lead</Btn>}
         </>} />
+      <Tabs value={tab} onChange={pickTab} tabs={[
+        { id: 'cattle', label: 'Cattle', count: data.leads.filter((l) => l.kind === 'Seller' && l.status === 'New').length ? `${data.leads.filter((l) => l.kind === 'Seller' && l.status === 'New').length} new` : '' },
+        { id: 'buyers', label: 'Buyers', count: data.leads.filter((l) => (l.kind || 'Buyer') === 'Buyer' && l.status === 'New').length ? `${data.leads.filter((l) => (l.kind || 'Buyer') === 'Buyer' && l.status === 'New').length} new` : '' },
+      ]} />
+      {tab === 'buyers' ? <BuyerLeads q={q} /> : <>
 
       <nav className="pl-jump" aria-label="Jump to a step">
         {STEPS.map((s, i) => (
@@ -173,6 +183,8 @@ export default function Pipeline() {
           ))}
         </div>
       </div>
+
+      </>}
 
       {need?.type === 'client' && (() => {
         const info = cardInfo(need.card, data);

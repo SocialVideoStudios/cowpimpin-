@@ -118,7 +118,7 @@ export default function Buyers() {
       {!shown.length ? (
         <Card><Empty title={show === 'call' ? 'Nobody to call right now.' : data.buyers.length ? 'No buyers match.' : 'No buyers yet.'}
           action={!data.buyers.length ? <Btn onClick={() => setAddingBuyer(true)}>+ Add a buyer</Btn> : null}>
-          {show === 'call' ? 'Matches, price requests and follow-ups show up here. New inquiries are on Leads.' : data.buyers.length ? 'Try another filter or search.' : "Add the buyers Clay knows, with what they're after, so new cattle get matched to them."}
+          {show === 'call' ? 'Matches, price requests and follow-ups show up here. New inquiries are on the Pipeline, Buyers tab.' : data.buyers.length ? 'Try another filter or search.' : "Add the buyers Clay knows, with what they're after, so new cattle get matched to them."}
         </Empty></Card>
       ) : view === 'cards' ? (
         <div className="call-grid">
@@ -148,7 +148,7 @@ export default function Buyers() {
             ]} />
         </Card>
       )}
-      <p className="note">New inquiries from the website are on <a href="/admin/leads">Leads</a>. Make them a buyer there and they show up here.</p>
+      <p className="note">New buyer inquiries are on the <a href="/admin/pipeline?tab=buyers">Pipeline, Buyers tab</a>. Once they're a buyer, they show up here.</p>
 
       {addingBuyer && <AddBuyer onClose={() => setAddingBuyer(false)} />}
       {panel && <ListingPanel listing={panel} onClose={() => setPanel(null)} />}

@@ -1,34 +1,33 @@
 'use client';
-// Leads: everyone who reaches out (buyers, sellers, and buyers someone sent Clay's way).
-// Clay calls them, then makes them a client. Their referrer follows them to the sale and the fee.
+// Buyer leads: the Buyers tab of the Pipeline. New buyer inquiries (website, calls, buyers a referrer sent)
+// move New → Contacted → Buyer. Seller leads live on the Cattle tab. A referrer follows the lead to the fee.
 import { useState } from 'react';
 import { useAdmin, findDuplicate, leadMatches, FINDERS_FEE } from '../store';
-import { PageHead, Badge, Btn, Modal, RecordForm, ago, telHref, smsHref, downloadCsv, today, ask } from '../ui';
+import { Badge, Btn, Modal, RecordForm, ago, telHref, smsHref, downloadCsv, today, ask } from '../ui';
 import { LEAD_FIELDS, BUYER_QUICK_FIELDS, SELLER_FIELDS } from '../forms';
 import { HY_MANAGE } from '../shared';
 
 const STAGES = [
-  { id: 'New', label: 'Lead', hint: 'Not called yet' },
+  { id: 'New', label: 'New lead', hint: 'Not called yet' },
   { id: 'Called', label: 'Contacted', hint: 'Talking to them' },
-  { id: 'Won', label: 'Client', hint: 'Now a buyer or seller' },
+  { id: 'Won', label: 'Buyer', hint: 'On the Buyers page now' },
   { id: 'Lost', label: 'Passed', hint: 'Not a fit' },
 ];
-const STAGE_LABEL = { New: 'Lead', Called: 'Contacted', Won: 'Client', Lost: 'Passed' };
+const STAGE_LABEL = { New: 'New lead', Called: 'Contacted', Won: 'Buyer', Lost: 'Passed' };
 const SHOW = 12; // Client and Passed only show the latest few
 const STAGE_TONE = { New: 'rust', Called: 'amber', Won: 'green', Lost: 'gray' };
 const hasRef = (l) => l.referrer && !/^(none|no|n\/a)?$/i.test(String(l.referrer).trim());
 const clientId = (l) => (l.kind === 'Seller' ? l.seller_id : l.buyer_id);
 
-export default function Leads() {
+export default function BuyerLeads({ q = '' }) {
   const { data, create, update, remove, say } = useAdmin();
-  const [kind, setKind] = useState('All');
   const [edit, setEdit] = useState(null);
   const [convert, setConvert] = useState(null);
   const [drag, setDrag] = useState(null);
   const [over, setOver] = useState(null);
   const [more, setMore] = useState({});
 
-  const ofKind = data.leads.filter((l) => kind === 'All' || (l.kind || 'Buyer') === kind);
+  const ofKind = data.leads.filter((l) => (l.kind || 'Buyer') === 'Buyer' && (!q || `${l.name} ${l.phone || ''} ${l.wants || ''} ${l.referrer || ''}`.toLowerCase().includes(q.toLowerCase())));
 
   // Dropping a card in a column: making someone a client asks for their details first.
   async function moveTo(l, status) {
@@ -44,20 +43,15 @@ export default function Leads() {
 
   return (
     <>
-      <PageHead title="Leads" sub="Everyone who reaches out: buyers, sellers, and people sent Clay's way. Call them, then make them a client."
-        actions={<>
-          <Btn kind="ghost" disabled={!data.leads.length} onClick={() => exportLeads(data.leads)}>Export</Btn>
-          <Btn onClick={() => setEdit({})}>+ Add a lead</Btn>
-        </>} />
-
       <div className="bar-row">
-        <div className="chips" role="group" aria-label="Show">
-          {['All', 'Buyer', 'Seller'].map((k) => <button key={k} type="button" className={`chip${kind === k ? ' on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'All' ? 'Everyone' : `${k}s`}</button>)}
-        </div>
-        <span className="muted small">Drag a card to the next column, or use its buttons. Seller clients also show on the <a href="/admin/pipeline">Pipeline</a>.</span>
+        <span className="muted small">Buyer inquiries: website forms, calls, and buyers someone sent Clay's way. Drag a card along, or use its buttons.</span>
+        <span className="bar-end">
+          <Btn small kind="ghost" disabled={!ofKind.length} onClick={() => exportLeads(ofKind)}>Export</Btn>
+          <Btn small onClick={() => setEdit({})}>+ Add a buyer lead</Btn>
+        </span>
       </div>
 
-      <div className="pl-scroll" role="region" aria-label="Leads board" tabIndex={0}>
+      <div className="pl-scroll" role="region" aria-label="Buyer leads" tabIndex={0}>
         <div className="pl-board leads-board">
           {STAGES.map((st) => {
             const all = ofKind.filter((l) => l.status === st.id);
@@ -71,7 +65,7 @@ export default function Leads() {
                 <div className="pl-cards">
                   {capped.map((l) => <LeadCard key={l.id} l={l} dragging={drag === l.id} onDrag={setDrag} onEdit={() => setEdit(l)} onMove={(s2) => moveTo(l, s2)} />)}
                   {all.length > capped.length && <button type="button" className="linkbtn" onClick={() => setMore((m) => ({ ...m, [st.id]: true }))}>Show {all.length - capped.length} more</button>}
-                  {!all.length && <div className="pl-empty">{st.id === 'New' ? 'Website forms land here.' : 'Drop here'}</div>}
+                  {!all.length && <div className="pl-empty">{st.id === 'New' ? 'Buy forms from the website land here.' : 'Drop here'}</div>}
                 </div>
               </section>
             );
@@ -82,12 +76,12 @@ export default function Leads() {
       <p className="note">Questions from a HerdYard listing's cart or contact button go to HerdYard. Check them in <a href={HY_MANAGE} target="_blank" rel="noopener noreferrer">HerdYard ↗</a> and add the good ones here.</p>
 
       {edit && (
-        <Modal title={edit.id ? 'Lead' : 'Add a lead'} onClose={() => setEdit(null)}>
-          <RecordForm fields={[...LEAD_FIELDS, ...(edit.id ? [{ k: 'status', label: 'Stage', type: 'seg', options: ['New', 'Called', 'Won', 'Lost'].map((x) => ({ value: x, label: STAGE_LABEL[x] })) }] : [])]}
+        <Modal title={edit.id ? 'Buyer lead' : 'Add a buyer lead'} onClose={() => setEdit(null)}>
+          <RecordForm fields={[...LEAD_FIELDS.filter((f) => f.k !== 'kind'), ...(edit.id ? [{ k: 'status', label: 'Stage', type: 'seg', options: ['New', 'Called', 'Won', 'Lost'].map((x) => ({ value: x, label: STAGE_LABEL[x] })) }] : [])]}
             initial={edit.id ? { ...edit, kind: edit.kind || 'Buyer' } : { kind: 'Buyer', referrer: 'None', status: 'New' }} onCancel={() => setEdit(null)} submitLabel="Save lead"
             danger={edit.id ? <Btn kind="danger" onClick={async () => { if ((await ask(`Delete the lead for ${edit.name}? Use this for spam or mistakes. To keep a record, choose Passed instead. This can't be undone.`))) { await remove('leads', edit.id); say('Lead deleted.'); setEdit(null); } }}>Delete lead</Btn> : null}
             onSubmit={async (v) => {
-              if (edit.id) await update('leads', edit.id, v); else await create('leads', v);
+              if (edit.id) await update('leads', edit.id, v); else await create('leads', { ...v, kind: 'Buyer' });
               say('Lead saved.'); setEdit(null);
             }} />
         </Modal>
@@ -108,7 +102,7 @@ function LeadCard({ l, dragging, onDrag, onEdit, onMove }) {
     <article className={`pl-card${dragging ? ' dragging' : ''}`} draggable
       onDragStart={(e) => { onDrag(l.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(l.id)); }}
       onDragEnd={() => onDrag(null)}>
-      <div className="li-top"><button type="button" className="pl-name" onClick={onEdit}>{l.name}</button><Badge kind={k === 'Seller' ? 'purple' : 'blue'}>{k}</Badge></div>
+      <div className="li-top"><button type="button" className="pl-name" onClick={onEdit}>{l.name}</button></div>
       {what && <p className="small"><strong>{what}</strong></p>}
       {l.wants && <p className="muted small clamp3">{l.wants}</p>}
       <p className="muted small">{[l.source, ago(l.created_at)].filter(Boolean).join(' · ')}</p>

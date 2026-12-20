@@ -9,7 +9,6 @@ import Listings from './screens/Listings';
 import Buyers from './screens/Buyers';
 import BuyerProfile from './screens/BuyerProfile';
 import Sellers from './screens/Sellers';
-import Leads from './screens/Leads';
 import Pipeline from './screens/Pipeline';
 import Deals from './screens/Deals';
 import Money from './screens/Money';
@@ -110,7 +109,7 @@ function Gate({ mode, onDone }) {
 
 const NAV = [
   { group: 'Work', items: [{ id: 'dashboard', label: 'Dashboard', href: '/admin' }, { id: 'pipeline', label: 'Pipeline' }, { id: 'listings', label: 'Listings' }] },
-  { group: 'People', items: [{ id: 'leads', label: 'Leads' }, { id: 'buyers', label: 'Buyers' }, { id: 'sellers', label: 'Sellers' }] },
+  { group: 'People', items: [{ id: 'buyers', label: 'Buyers' }, { id: 'sellers', label: 'Sellers' }] },
   { group: 'Business', items: [{ id: 'deals', label: 'Deals' }, { id: 'referrals', label: 'Referrals' }, { id: 'money', label: 'Money' }] },
   { group: 'Admin', items: [{ id: 'tools', label: 'Tools' }, { id: 'settings', label: 'Settings' }] },
 ];
@@ -215,11 +214,11 @@ function Shell({ user, onSignOut }) {
 
   const counts = {
     listings: data.listings.filter((l) => l.status !== 'Sold').length || '', // what's for sale
-    leads: data.leads.filter((l) => l.status === 'New').length || '',
+    pipeline: data.leads.filter((l) => l.status === 'New').length || '',
     buyers: data.tasks.filter((t) => !t.done).length || '',
     referrals: data.referrals.filter((r) => r.status === 'To pay').length || '',
   };
-  const badge = { listings: counts.listings, leads: counts.leads ? `${counts.leads} new` : '', buyers: counts.buyers ? `${counts.buyers} to call` : '', referrals: counts.referrals ? `${counts.referrals} to pay` : '' };
+  const badge = { listings: counts.listings, pipeline: counts.pipeline ? `${counts.pipeline} new` : '', buyers: counts.buyers ? `${counts.buyers} to call` : '', referrals: counts.referrals ? `${counts.referrals} to pay` : '' };
 
   // Example data: adds made-up records (all marked as examples) or removes exactly those.
   const toggleDemo = async () => {
@@ -248,7 +247,7 @@ function Shell({ user, onSignOut }) {
   else if (section === 'buyers' && subId) screen = <BuyerProfile id={subId} />;
   else if (section === 'buyers') screen = <Buyers />;
   else if (section === 'sellers') screen = <Sellers />;
-  else if (section === 'leads') screen = <Leads />;
+  else if (section === 'leads') screen = <Pipeline initialTab="buyers" />; // the old Leads page
   else if (section === 'pipeline') screen = <Pipeline />;
   else if (section === 'deals') screen = <Deals />;
   else if (section === 'referrals') screen = <Referrals />;
@@ -272,7 +271,7 @@ function Shell({ user, onSignOut }) {
               <div key={g.group} className="nav-group">
                 <span className="nav-label">{g.group}</span>
                 {g.items.map((it) => (
-                  <Link key={it.id} href={it.href || `/admin/${it.id}`} className={`nav-link${section === it.id ? ' on' : ''}`} aria-current={section === it.id ? 'page' : undefined} onClick={() => setMenu(false)}>
+                  <Link key={it.id} href={it.href || `/admin/${it.id}`} className={`nav-link${(section === 'leads' ? 'pipeline' : section) === it.id ? ' on' : ''}`} aria-current={(section === 'leads' ? 'pipeline' : section) === it.id ? 'page' : undefined} onClick={() => setMenu(false)}>
                     <Icon d={ICON[it.id]} />
                     <span>{it.label}</span>
                     {badge[it.id] ? <span className={`nav-badge${it.id !== 'listings' ? ' hot' : ''}`}>{badge[it.id]}</span> : null}
