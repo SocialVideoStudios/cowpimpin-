@@ -1,79 +1,158 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, matchLevel, findDuplicate, lastTalk, buyerRank, leadMatches } from '../store';
-import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, shortDate, telHref, smsHref, downloadCsv, today, money, RemoveLink } from '../ui';
+import { useAdmin, matchLevel, findDuplicate, lastTalk, buyerRank } from '../store';
+import { PageHead, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, shortDate, telHref, smsHref, downloadCsv, today, money, RemoveLink } from '../ui';
 import { TASK_FIELDS } from '../forms';
 import ListingPanel from '../listing-panel';
 import AddBuyer from '../add-buyer';
 import BuyerPicker from '../buyer-picker';
-import { HY_MANAGE } from '../shared';
 
 const KIND_BADGE = { Match: 'rust', 'Wants a price': 'amber', 'New lead': 'blue', 'Follow-up': 'gray', Seller: 'purple' };
 
+// One page for every buyer: what they want, who needs a call, and every action, as a list or as cards.
 export default function Buyers() {
-  const { data } = useAdmin();
-  const initial = typeof window !== 'undefined' ? new URLSearchParams(location.search).get('tab') : null;
-  const [tab, setTab] = useState(initial === 'wish' ? 'wish' : 'call');
+  const { data, create, update, remove, say, go } = useAdmin();
+  const params = typeof window !== 'undefined' ? new URLSearchParams(location.search) : null;
+  const [show, setShow] = useState(params?.get('show') === 'call' ? 'call' : 'all');
+  const [view, setView] = useState(() => {
+    try { return localStorage.getItem('cp-buyers-view') || (window.innerWidth < 760 ? 'cards' : 'list'); } catch { return 'list'; }
+  });
+  const [q, setQ] = useState('');
   const [addingBuyer, setAddingBuyer] = useState(false);
-  const openTasks = data.tasks.filter((t) => !t.done).length;
-  return (
-    <>
-      <PageHead title="Buyers" sub="Everyone Clay needs to talk to, and what they are after." actions={<Btn onClick={() => setAddingBuyer(true)}>+ Add a buyer</Btn>} />
-      <Tabs value={tab} onChange={setTab} tabs={[
-        { id: 'call', label: 'To call', count: openTasks || '' },
-        { id: 'wish', label: 'Wish lists & matches' },
-      ]} />
-      {addingBuyer && <AddBuyer onClose={() => setAddingBuyer(false)} />}
-      {tab === 'call' && <ToCall />}
-      {tab === 'wish' && <WishLists />}
-    </>
-  );
-}
+  const [addingCall, setAddingCall] = useState(false);
+  const [panel, setPanel] = useState(null);
+  const pickView = (v) => { setView(v); try { localStorage.setItem('cp-buyers-view', v); } catch {} };
 
-function ToCall() {
-  const { data, update, create, say } = useAdmin();
-  const [adding, setAdding] = useState(false);
-  const items = [
-    ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, type: 'task', id: t.id, name: t.person, phone: t.phone, kind: t.kind || 'Follow-up', note: t.reason, due: t.due, at: t.created_at })),
+  const open = data.tasks.filter((t) => !t.done);
+  const ids = new Set(data.buyers.map((b) => b.id));
+  const countMatches = (b) => data.listings.filter((l) => l.status === 'Available' && matchLevel(l, b)).length;
+  // Buyers, plus anyone on the call list who isn't a buyer yet.
+  const rows = [
+    ...data.buyers.map((b) => ({ key: `b${b.id}`, b, name: b.name, phone: b.phone, calls: open.filter((t) => t.buyer_id === b.id) })),
+    ...open.filter((t) => !t.buyer_id || !ids.has(t.buyer_id)).map((t) => ({ key: `t${t.id}`, b: null, name: t.person, phone: t.phone, calls: [t] })),
   ];
-  async function done(it) {
-    try {
-      if (it.type === 'task') await update('tasks', it.id, { done: true });
-      else await update('leads', it.id, { status: 'Called' });
-      say(`Marked ${it.name} as called.`);
-    } catch (e) { say(e.message, true); }
+  const toCall = rows.filter((r) => r.calls.length).length;
+  const shown = rows
+    .filter((r) => show === 'all' || (show === 'call' ? r.calls.length : (r.b?.status || 'Active') === show))
+    .filter((r) => !q || `${r.name} ${r.b?.looking_for || ''} ${r.b?.categories || ''} ${r.b?.town || ''} ${r.phone || ''}`.toLowerCase().includes(q.toLowerCase()))
+    .sort((x, y) => (y.calls.length > 0) - (x.calls.length > 0)
+      || String(x.calls[0]?.due || '9999').localeCompare(String(y.calls[0]?.due || '9999'))
+      || ((x.b?.status === 'Done') - (y.b?.status === 'Done'))
+      || x.name.localeCompare(y.name));
+
+  async function called(t, name) {
+    try { await update('tasks', t.id, { done: true }); say(`Marked ${name} as called.`); } catch (e) { say(e.message, true); }
   }
+  async function makeBuyer(r) {
+    const t = r.calls[0];
+    const dup = findDuplicate(data.buyers, { name: r.name, phone: r.phone });
+    const b = dup || await create('buyers', { name: r.name, phone: r.phone || null, status: 'Active', source: 'Phone call', referrer: 'None' });
+    for (const x of r.calls) await update('tasks', x.id, { buyer_id: b.id });
+    say(dup ? `Linked to ${b.name}.` : `${b.name} is a buyer now.`);
+    if (!dup && t) go(`/admin/buyers/${b.id}`);
+  }
+  const removeText = (b) => `Remove ${b.name} as a buyer? Their notes go too. Past sales stay on record without a buyer name. This can't be undone.`;
+  const wants = (b) => [b.categories || b.looking_for, b.head_min || b.head_max ? `${b.head_min ?? '?'}–${b.head_max ?? '?'} hd` : '', b.max_price ? `up to ${money(b.max_price)}/hd` : '', b.need_by && b.need_by !== 'Just looking' ? (b.need_by === 'By a date' && b.need_date ? `by ${shortDate(b.need_date)}` : b.need_by.toLowerCase()) : ''].filter(Boolean);
+  const statusBadge = (b) => <Badge kind={b.status === 'Paused' ? 'amber' : b.status === 'Done' ? 'gray' : 'green'}>{b.status || 'Active'}</Badge>;
+  const openBuyer = (r) => (r.b ? go(`/admin/buyers/${r.b.id}`) : null);
+
+  const CallLine = ({ t, name }) => (
+    <div className="call-line">
+      <Badge kind={KIND_BADGE[t.kind || 'Follow-up'] || 'gray'}>{t.kind || 'Follow-up'}</Badge>
+      <span className="call-why">{t.reason || 'Give them a call'}{t.due ? ` · by ${shortDate(t.due)}` : ''}</span>
+      <button type="button" className="done-btn" onClick={(e) => { e.stopPropagation(); called(t, name); }} aria-label={`Mark ${name} as called`}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>Called
+      </button>
+    </div>
+  );
+  const Acts = ({ r }) => (
+    <span className="row-acts" onClick={(e) => e.stopPropagation()}>
+      {r.phone ? <a className={`btn btn-sm ${r.calls.length ? 'btn-primary' : 'btn-ghost'}`} href={telHref(r.phone)}>Call</a> : <span className="muted small">No phone</span>}
+      {r.phone && <a className="btn btn-sm btn-ghost" href={smsHref(r.phone)}>Text</a>}
+      {r.b ? <RemoveLink confirmText={removeText(r.b)} onRemove={async () => { await remove('buyers', r.b.id); say(`${r.b.name} removed.`); }} />
+        : <button type="button" className="linkbtn small" onClick={() => makeBuyer(r)}>Make buyer</button>}
+    </span>
+  );
+
   return (
     <>
-      <div className="bar-row"><p className="muted">Buyers to call: matches, price requests and follow-ups. New inquiries are on <a href="/admin/leads">Leads</a>.</p><Btn kind="ghost" onClick={() => setAdding(true)}>+ Add someone to call</Btn></div>
-      {items.length ? (
+      <PageHead title="Buyers" sub="Everyone who buys from Clay: what they want, and who needs a call."
+        actions={<>
+          <Btn kind="ghost" disabled={!data.buyers.length} onClick={() => exportBuyers(data.buyers)}>Export</Btn>
+          <Btn onClick={() => setAddingBuyer(true)}>+ Add a buyer</Btn>
+        </>} />
+
+      <JustListed onSend={setPanel} />
+
+      <div className="buyers-bar">
+        <input type="search" className="search sm" placeholder="Search buyers…" aria-label="Search buyers" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="chips" role="group" aria-label="Show">
+          {[['all', `Everyone ${rows.length}`], ['call', `To call ${toCall}`], ['Active', 'Active'], ['Paused', 'Paused'], ['Done', 'Done']].map(([k, label]) => (
+            <button key={k} type="button" className={`chip${show === k ? ' on' : ''}${k === 'call' && toCall ? ' hot' : ''}`} aria-pressed={show === k} onClick={() => setShow(k)}>{label}</button>
+          ))}
+        </div>
+        <span className="bar-end">
+          <button type="button" className="linkbtn small" onClick={() => setAddingCall(true)}>+ Add a call</button>
+          <span className="view-tog" role="group" aria-label="View">
+            <button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => pickView('list')}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></svg>List
+            </button>
+            <button type="button" className={view === 'cards' ? 'on' : ''} aria-pressed={view === 'cards'} onClick={() => pickView('cards')}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" /></svg>Cards
+            </button>
+          </span>
+        </span>
+      </div>
+
+      {!shown.length ? (
+        <Card><Empty title={show === 'call' ? 'Nobody to call right now.' : data.buyers.length ? 'No buyers match.' : 'No buyers yet.'}
+          action={!data.buyers.length ? <Btn onClick={() => setAddingBuyer(true)}>+ Add a buyer</Btn> : null}>
+          {show === 'call' ? 'Matches, price requests and follow-ups show up here. New inquiries are on Leads.' : data.buyers.length ? 'Try another filter or search.' : "Add the buyers Clay knows, with what they're after, so new cattle get matched to them."}
+        </Empty></Card>
+      ) : view === 'cards' ? (
         <div className="call-grid">
-          {items.map((it) => (
-            <article key={it.key} className="call-card">
-              <div className="li-top"><strong>{it.name}</strong><Badge kind={KIND_BADGE[it.kind] || 'gray'}>{it.kind}</Badge></div>
-              <p className="muted small">{it.note || 'No note'}{it.due ? ` · by ${shortDate(it.due)}` : ''} · {ago(it.at)}</p>
-              {it.match && <p className="match-hint">Matches: {it.match}</p>}
-              <div className="call-acts">
-                {it.phone ? <a className="btn btn-primary" href={telHref(it.phone)}>Call</a> : <span className="btn btn-ghost disabled" aria-disabled="true">No phone</span>}
-                {it.phone && <a className="btn btn-ghost" href={smsHref(it.phone)}>Text</a>}
-                <button type="button" className="btn btn-ghost icon-btn" aria-label={`Mark ${it.name} as called`} onClick={() => done(it)}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2F6B3A" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
-                </button>
+          {shown.map((r) => (
+            <article key={r.key} className={`call-card buyer-card${r.calls.length ? ' needs-call' : ''}`}>
+              <div className="li-top">
+                {r.b ? <button type="button" className="lead-name" onClick={() => openBuyer(r)}>{r.name}{Number(r.b.rating) ? <span className="stars"> {'★'.repeat(Number(r.b.rating))}</span> : null}</button> : <strong>{r.name}</strong>}
+                {r.b ? statusBadge(r.b) : <Badge kind="gray">Not a buyer yet</Badge>}
               </div>
+              {r.b && [r.b.buyer_type, r.b.town].filter(Boolean).length > 0 && <p className="muted small">{[r.b.buyer_type, r.b.town].filter(Boolean).join(' · ')}</p>}
+              {r.calls.map((t) => <CallLine key={t.id} t={t} name={r.name} />)}
+              {r.b && <p className="small"><strong>Wants:</strong> {wants(r.b).join(' · ') || <span className="muted">Not set yet</span>}</p>}
+              {r.b && <p className="muted small">{(() => { const n = countMatches(r.b); return n ? <span className="ok-text">{n} matching listing{n > 1 ? 's' : ''}</span> : 'No matches yet'; })()} · {lastTalk(r.b) === 'Not yet' ? 'not talked to yet' : `talked ${lastTalk(r.b).toLowerCase()}`}</p>}
+              <div className="card-acts"><Acts r={r} />{r.b && <button type="button" className="linkbtn small" onClick={() => openBuyer(r)}>Open →</button>}</div>
             </article>
           ))}
         </div>
-      ) : <Card><Empty title="Nobody to call right now.">Buyer matches, price requests and follow-ups land here. New inquiries are on Leads.</Empty></Card>}
-      {adding && (
-        <Modal title="Add someone to call" onClose={() => setAdding(false)}>
+      ) : (
+        <Card pad={false}>
+          <Table minWidth={1060} rows={shown} rowKey={(r) => r.key} onRow={(r) => openBuyer(r)}
+            cols={[
+              { key: 'name', label: 'Buyer', w: '17%', render: (r) => <TwoLine main={<>{r.b ? <a href={`/admin/buyers/${r.b.id}`} onClick={(e) => { e.preventDefault(); openBuyer(r); }}>{r.name}</a> : r.name}{r.b && Number(r.b.rating) ? <span className="stars"> {'★'.repeat(Number(r.b.rating))}</span> : null}</>} sub={r.b ? [r.b.buyer_type, r.b.town].filter(Boolean).join(' · ') || r.phone : 'Not a buyer yet'} /> },
+              { key: 'call', label: 'Needs a call', w: '24%', render: (r) => (r.calls.length ? r.calls.map((t) => <CallLine key={t.id} t={t} name={r.name} />) : <span className="muted small">—</span>) },
+              { key: 'wants', label: 'Wants', w: '17%', render: (r) => (r.b ? (wants(r.b).join(' · ') || <span className="muted small">Not set</span>) : '—') },
+              { key: 'status', label: 'Status', w: '8%', render: (r) => (r.b ? statusBadge(r.b) : '—') },
+              { key: 'talk', label: 'Last talked', w: '9%', render: (r) => (r.b ? <span className={/months/.test(lastTalk(r.b)) ? 'warn-text' : ''}>{lastTalk(r.b)}</span> : '—') },
+              { key: 'm', label: 'Matches', w: '7%', render: (r) => { if (!r.b) return '—'; const n = countMatches(r.b); return <Badge kind={n ? 'green' : 'gray'}>{n || 'None'}</Badge>; } },
+              { key: 'acts', label: '', w: '18%', render: (r) => <Acts r={r} /> },
+            ]} />
+        </Card>
+      )}
+      <p className="note">New inquiries from the website are on <a href="/admin/leads">Leads</a>. Make them a buyer there and they show up here.</p>
+
+      {addingBuyer && <AddBuyer onClose={() => setAddingBuyer(false)} />}
+      {panel && <ListingPanel listing={panel} onClose={() => setPanel(null)} />}
+      {addingCall && (
+        <Modal title="Add a call" onClose={() => setAddingCall(false)}>
           <RecordForm fields={[
               { k: 'buyer_id', label: 'Who to call', req: true, type: 'custom', render: (value, onChange) => <BuyerPicker value={value} onChange={onChange} autoFocus />, hint: 'Pick a buyer or lead, or add someone new.' },
               ...TASK_FIELDS.filter((f) => !['person', 'phone'].includes(f.k)),
-            ]} initial={{ kind: 'Follow-up' }} onCancel={() => setAdding(false)} submitLabel="Add to list"
+            ]} initial={{ kind: 'Follow-up' }} onCancel={() => setAddingCall(false)} submitLabel="Add call"
             onSubmit={async (v) => {
               const b = data.buyers.find((x) => String(x.id) === String(v.buyer_id));
               await create('tasks', { ...v, buyer_id: b?.id || null, person: b?.name || 'Buyer', phone: b?.phone || null });
-              say(`${b?.name || 'They'} added to the call list.`); setAdding(false);
+              say(`${b?.name || 'They'} added to the call list.`); setAddingCall(false);
             }} />
         </Modal>
       )}
@@ -81,72 +160,44 @@ function ToCall() {
   );
 }
 
-function WishLists() {
-  const { data, create, remove, say, go } = useAdmin();
-  const [adding, setAdding] = useState(false);
-  const [panel, setPanel] = useState(null);
-  const [q, setQ] = useState('');
+// "Just listed": the newest group for sale and the buyers it fits.
+function JustListed({ onSend }) {
+  const { data, create, say, go } = useAdmin();
   const fresh = data.listings.filter((l) => l.status === 'Available').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
-  const matches = fresh ? data.buyers.map((b) => ({ b, level: matchLevel(fresh, b) })).filter((m) => m.level).sort((a, b) => ((b.level === 'Strong') - (a.level === 'Strong')) || (buyerRank(b.b) - buyerRank(a.b))) : [];
-  const onList = new Set(data.tasks.filter((t) => !t.done && t.listing_id === fresh?.id).map((t) => t.buyer_id));
-  const countMatches = (b) => data.listings.filter((l) => l.status === 'Available' && matchLevel(l, b)).length;
-  const buyers = data.buyers.filter((b) => !q || `${b.name} ${b.looking_for || ''} ${b.categories || ''} ${b.town || ''}`.toLowerCase().includes(q.toLowerCase()));
-
+  if (!fresh) return null;
+  const matches = data.buyers.map((b) => ({ b, level: matchLevel(fresh, b) })).filter((m) => m.level).sort((a, b) => ((b.level === 'Strong') - (a.level === 'Strong')) || (buyerRank(b.b) - buyerRank(a.b)));
+  const onList = new Set(data.tasks.filter((t) => !t.done && t.listing_id === fresh.id).map((t) => t.buyer_id));
   async function addToCalls(b) {
     try {
       await create('tasks', { person: b.name, phone: b.phone, kind: 'Match', reason: `Matches ${fresh.name}${fresh.head ? ` · ${fresh.head} hd` : ''}`, buyer_id: b.id, listing_id: fresh.id });
-      say(`${b.name} added to Clay's call list.`);
+      say(`${b.name} added to the call list.`);
     } catch (e) { say(e.message, true); }
   }
   return (
-    <>
-      {fresh && (
-        <section className="match-band">
-          <div className="mb-head">
-            <span className="eyebrow">Just listed</span>
-            <h2>{fresh.name}{fresh.head ? ` · ${fresh.head} hd` : ''}</h2>
-            <span className="mb-sub">{[fresh.price ? `${fresh.price}${fresh.price_unit ? ` ${fresh.price_unit}` : ''}` : '', fresh.location].filter(Boolean).join(' · ')}</span>
-            <span className="mb-count">{matches.length ? `${matches.length} buyer${matches.length > 1 ? 's' : ''} match` : 'No matches yet'}</span>
-          </div>
-          {matches.length ? (
-            <div className="mb-grid">
-              {matches.slice(0, 3).map(({ b, level }) => (
-                <div key={b.id} className="mb-card">
-                  <div className="li-top"><button type="button" className="mb-name" onClick={() => go(`/admin/buyers/${b.id}`)}>{b.name}</button><span className={`mb-fit ${level === 'Strong' ? 'strong' : ''}`}>{level}</span></div>
-                  <p>{[b.looking_for || b.categories, b.head_min || b.head_max ? `${b.head_min ?? '?'}–${b.head_max ?? '?'} hd` : ''].filter(Boolean).join(' · ')}</p>
-                  <div className="mb-acts">
-                    {b.phone ? <a className="btn btn-primary btn-sm" href={telHref(b.phone)}>Call</a> : null}
-                    {onList.has(b.id) ? <span className="mb-on">On call list</span> : <button type="button" className="btn btn-sm btn-onDark" onClick={() => addToCalls(b)}>Add to call list</button>}
-                  </div>
-                </div>
-              ))}
+    <section className="match-band">
+      <div className="mb-head">
+        <span className="eyebrow">Just listed</span>
+        <h2>{fresh.name}{fresh.head ? ` · ${fresh.head} hd` : ''}</h2>
+        <span className="mb-sub">{[fresh.price ? `${fresh.price}${fresh.price_unit ? ` ${fresh.price_unit}` : ''}` : '', fresh.location].filter(Boolean).join(' · ')}</span>
+        <span className="mb-count">{matches.length ? `${matches.length} buyer${matches.length > 1 ? 's' : ''} match` : 'No matches yet'}</span>
+      </div>
+      {matches.length ? (
+        <div className="mb-grid">
+          {matches.slice(0, 3).map(({ b, level }) => (
+            <div key={b.id} className="mb-card">
+              <div className="li-top"><button type="button" className="mb-name" onClick={() => go(`/admin/buyers/${b.id}`)}>{b.name}</button><span className={`mb-fit ${level === 'Strong' ? 'strong' : ''}`}>{level}</span></div>
+              <p>{[b.looking_for || b.categories, b.head_min || b.head_max ? `${b.head_min ?? '?'}–${b.head_max ?? '?'} hd` : ''].filter(Boolean).join(' · ')}</p>
+              <div className="mb-acts">
+                {b.phone ? <a className="btn btn-primary btn-sm" href={telHref(b.phone)}>Call</a> : null}
+                {onList.has(b.id) ? <span className="mb-on">On call list</span> : <button type="button" className="btn btn-sm btn-onDark" onClick={() => addToCalls(b)}>Add to call list</button>}
+              </div>
             </div>
-          ) : <p className="mb-empty">Add buyers' wish lists below and matching buyers will show up here.</p>}
-          {matches.length > 3 && <p className="mb-more">+ {matches.length - 3} more: {matches.slice(3).map((m) => m.b.name).join(', ')}</p>}
-          {matches.length > 0 && <div><button type="button" className="btn btn-sm btn-onDark" onClick={() => setPanel(fresh)}>Send to buyers…</button></div>}
-        </section>
-      )}
-      <Card pad={false} title="Buyer wish lists" right={<>
-        <input type="search" className="search sm" placeholder="Search buyers…" aria-label="Search buyers" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Btn small kind="ghost" disabled={!data.buyers.length} onClick={() => exportBuyers(data.buyers)}>Export buyers</Btn>
-        <Btn small onClick={() => setAdding(true)}>+ Add a buyer</Btn>
-      </>}>
-        <Table minWidth={860} rows={buyers} onRow={(b) => go(`/admin/buyers/${b.id}`)}
-          empty={<Empty title="No buyers yet.">Add the buyers Clay knows, with what they're looking for, so new cattle can be matched to them.</Empty>}
-          cols={[
-            { key: 'name', label: 'Buyer', w: '24%', render: (b) => <TwoLine main={<><a href={`/admin/buyers/${b.id}`} onClick={(e) => { e.preventDefault(); go(`/admin/buyers/${b.id}`); }}>{b.name}</a>{Number(b.rating) ? <span className="stars"> {'★'.repeat(Number(b.rating))}</span> : null}</>} sub={[b.buyer_type, b.town].filter(Boolean).join(' · ') || (b.referrer && b.referrer !== 'None' ? `Referred by ${b.referrer}` : b.source)} /> },
-            { key: 'looking_for', label: 'Wants', w: '30%', render: (b) => <TwoLine main={b.categories || b.looking_for || '—'} sub={[b.head_min || b.head_max ? `${b.head_min ?? '?'}–${b.head_max ?? '?'} hd` : '', b.max_price ? `up to ${money(b.max_price)}/hd` : '', b.need_by && b.need_by !== 'Just looking' ? (b.need_by === 'By a date' && b.need_date ? `by ${shortDate(b.need_date)}` : b.need_by.toLowerCase()) : ''].filter(Boolean).join(' · ')} /> },
-            { key: 'status', label: 'Status', w: '14%', render: (b) => <Badge kind={b.status === 'Paused' ? 'amber' : b.status === 'Done' ? 'gray' : 'green'}>{b.status || 'Active'}</Badge> },
-            { key: 'talk', label: 'Last talked', w: '14%', render: (b) => <span className={/months/.test(lastTalk(b)) ? 'warn-text' : ''}>{lastTalk(b)}</span> },
-            { key: 'm', label: 'Matches', w: '14%', render: (b) => { const n = countMatches(b); return <Badge kind={n ? 'green' : 'gray'}>{n ? `${n} listing${n > 1 ? 's' : ''}` : 'None yet'}</Badge>; } },
-            { key: 'rm', label: '', w: '8%', render: (b) => <RemoveLink confirmText={`Remove ${b.name} as a buyer? Their notes go too. Past sales stay on record without a buyer name. This can't be undone.`} onRemove={async () => { await remove('buyers', b.id); say(`${b.name} removed.`); }} /> },
-          ]} />
-      </Card>
-      {adding && (
-        <AddBuyer onClose={() => setAdding(false)} />
-      )}
-      {panel && <ListingPanel listing={panel} onClose={() => setPanel(null)} />}
-    </>
+          ))}
+        </div>
+      ) : <p className="mb-empty">Fill in buyers' wish lists and matching buyers show up here.</p>}
+      {matches.length > 3 && <p className="mb-more">+ {matches.length - 3} more: {matches.slice(3).map((m) => m.b.name).join(', ')}</p>}
+      {matches.length > 0 && <div><button type="button" className="btn btn-sm btn-onDark" onClick={() => onSend(fresh)}>Send to buyers…</button></div>}
+    </section>
   );
 }
 

@@ -103,7 +103,7 @@ export default function Dashboard() {
           {shown.length > 8 && <div className="card-foot"><button type="button" className="linkbtn" onClick={() => go('/admin/listings')}>See all {shown.length} listings →</button></div>}
         </Card>
 
-        <Card className="narrow call-first" pad={false} title="To call today" right={<span className="head-links"><button type="button" className="linkbtn" onClick={() => go('/admin/leads')}>Leads</button><button type="button" className="linkbtn" onClick={() => go('/admin/buyers')}>Buyers</button></span>}>
+        <Card className="narrow call-first" pad={false} title="To call today" right={<span className="head-links"><button type="button" className="linkbtn" onClick={() => go('/admin/leads')}>Leads</button><button type="button" className="linkbtn" onClick={() => go('/admin/buyers?show=call')}>Buyers</button></span>}>
           {toCall.length ? (
             <ul className="list">
               {toCall.slice(0, 6).map((c) => (

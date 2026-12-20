@@ -11,7 +11,7 @@ export default function BuyerProfile({ id }) {
   const [note, setNote] = useState('');
   const [panel, setPanel] = useState(null);
   const b = data.buyers.find((x) => x.id === id);
-  if (!b) return <Card><Empty title="That buyer isn't here." action={<Btn onClick={() => go('/admin/buyers?tab=wish')}>Back to buyers</Btn>} /></Card>;
+  if (!b) return <Card><Empty title="That buyer isn't here." action={<Btn onClick={() => go('/admin/buyers')}>Back to buyers</Btn>} /></Card>;
 
   const deals = data.deals.filter((d) => d.buyer_id === b.id);
   const closed = deals.filter((d) => d.stage === 'Paid' || d.closed_on);
@@ -38,7 +38,7 @@ export default function BuyerProfile({ id }) {
   }
   async function del() {
     if (!confirm(`Remove ${b.name} as a buyer? Their notes go too. Past sales stay on record without a buyer name. This can't be undone.`)) return;
-    await remove('buyers', b.id); say(`${b.name} removed.`); go('/admin/buyers?tab=wish');
+    await remove('buyers', b.id); say(`${b.name} removed.`); go('/admin/buyers');
   }
 
   return (
