@@ -329,9 +329,9 @@ export async function copyText(text) {
 }
 
 // "Remove" on a list row: asks first (saying what happens to their records), then deletes.
-export function RemoveLink({ confirmText, onRemove, label = 'Remove' }) {
+export function RemoveLink({ confirmText, onRemove, label = 'Remove', ariaLabel }) {
   return (
-    <button type="button" className="linkbtn danger-link small" onClick={async (e) => {
+    <button type="button" className="linkbtn danger-link small" aria-label={ariaLabel} title={ariaLabel} onClick={async (e) => {
       e.stopPropagation();
       if (window.confirm(confirmText)) await onRemove();
     }}>{label}</button>

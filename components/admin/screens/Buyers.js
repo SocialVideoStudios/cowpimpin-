@@ -56,23 +56,34 @@ export default function Buyers() {
   const statusBadge = (b) => <Badge kind={b.status === 'Paused' ? 'amber' : b.status === 'Done' ? 'gray' : 'green'}>{b.status || 'Active'}</Badge>;
   const openBuyer = (r) => (r.b ? go(`/admin/buyers/${r.b.id}`) : null);
 
-  const CallLine = ({ t, name }) => (
-    <div className="call-line">
-      <Badge kind={KIND_BADGE[t.kind || 'Follow-up'] || 'gray'}>{t.kind || 'Follow-up'}</Badge>
-      <span className="call-why">{t.reason || 'Give them a call'}{t.due ? ` · by ${shortDate(t.due)}` : ''}</span>
-      <button type="button" className="done-btn" onClick={(e) => { e.stopPropagation(); called(t, name); }} aria-label={`Mark ${name} as called`}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>Called
-      </button>
-    </div>
-  );
+  const isFiller = (txt) => !txt || /^give them a call\.?$/i.test(txt.trim());
+  const NextStep = ({ t }) => {
+    const late = t.due && String(t.due).slice(0, 10) < today();
+    return (
+      <div className="next-step">
+        <strong>{t.kind || 'Follow-up'}</strong>
+        {t.due && <span className={late ? 'late' : 'muted'}>{late ? 'overdue · ' : 'by '}{shortDate(t.due)}</span>}
+        {!isFiller(t.reason) && <span className="ns-note">{t.reason}</span>}
+      </div>
+    );
+  };
   const Acts = ({ r }) => (
     <span className="row-acts" onClick={(e) => e.stopPropagation()}>
+      {r.calls.length > 0 && (
+        <button type="button" className="btn btn-sm btn-ok" onClick={() => r.calls.forEach((t) => called(t, r.name))} aria-label={`Mark ${r.name} as called`}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>Called
+        </button>
+      )}
       {r.phone ? <a className={`btn btn-sm ${r.calls.length ? 'btn-primary' : 'btn-ghost'}`} href={telHref(r.phone)}>Call</a> : <span className="muted small">No phone</span>}
       {r.phone && <a className="btn btn-sm btn-ghost" href={smsHref(r.phone)}>Text</a>}
-      {r.b ? <RemoveLink confirmText={removeText(r.b)} onRemove={async () => { await remove('buyers', r.b.id); say(`${r.b.name} removed.`); }} />
-        : <button type="button" className="linkbtn small" onClick={() => makeBuyer(r)}>Make buyer</button>}
+      {r.b ? (
+        <RemoveLink confirmText={removeText(r.b)} onRemove={async () => { await remove('buyers', r.b.id); say(`${r.b.name} removed.`); }}
+          ariaLabel={`Remove ${r.b.name}`} label={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></svg>} />
+      ) : <button type="button" className="linkbtn small" onClick={() => makeBuyer(r)}>Make buyer</button>}
     </span>
   );
+  const matchLine = (b) => { const n = countMatches(b); return n ? <span className="ok-text">{n} matching listing{n > 1 ? 's' : ''}</span> : null; };
+  const statusTag = (b) => (b.status && b.status !== 'Active' ? <> {statusBadge(b)}</> : null);
 
   return (
     <>
@@ -115,27 +126,25 @@ export default function Buyers() {
             <article key={r.key} className={`call-card buyer-card${r.calls.length ? ' needs-call' : ''}`}>
               <div className="li-top">
                 {r.b ? <button type="button" className="lead-name" onClick={() => openBuyer(r)}>{r.name}{Number(r.b.rating) ? <span className="stars"> {'★'.repeat(Number(r.b.rating))}</span> : null}</button> : <strong>{r.name}</strong>}
-                {r.b ? statusBadge(r.b) : <Badge kind="gray">Not a buyer yet</Badge>}
+                {r.b ? (r.b.status && r.b.status !== 'Active' ? statusBadge(r.b) : null) : <Badge kind="gray">Not a buyer yet</Badge>}
               </div>
               {r.b && [r.b.buyer_type, r.b.town].filter(Boolean).length > 0 && <p className="muted small">{[r.b.buyer_type, r.b.town].filter(Boolean).join(' · ')}</p>}
-              {r.calls.map((t) => <CallLine key={t.id} t={t} name={r.name} />)}
+              {r.calls.map((t) => <NextStep key={t.id} t={t} />)}
               {r.b && <p className="small"><strong>Wants:</strong> {wants(r.b).join(' · ') || <span className="muted">Not set yet</span>}</p>}
-              {r.b && <p className="muted small">{(() => { const n = countMatches(r.b); return n ? <span className="ok-text">{n} matching listing{n > 1 ? 's' : ''}</span> : 'No matches yet'; })()} · {lastTalk(r.b) === 'Not yet' ? 'not talked to yet' : `talked ${lastTalk(r.b).toLowerCase()}`}</p>}
+              {r.b && <p className="muted small">{matchLine(r.b) || 'No matches yet'} · {lastTalk(r.b) === 'Not yet' ? 'not talked to yet' : `talked ${lastTalk(r.b).toLowerCase()}`}</p>}
               <div className="card-acts"><Acts r={r} />{r.b && <button type="button" className="linkbtn small" onClick={() => openBuyer(r)}>Open →</button>}</div>
             </article>
           ))}
         </div>
       ) : (
         <Card pad={false}>
-          <Table minWidth={1060} rows={shown} rowKey={(r) => r.key} onRow={(r) => openBuyer(r)}
+          <Table minWidth={980} rows={shown} rowKey={(r) => r.key} onRow={(r) => openBuyer(r)}
             cols={[
-              { key: 'name', label: 'Buyer', w: '17%', render: (r) => <TwoLine main={<>{r.b ? <a href={`/admin/buyers/${r.b.id}`} onClick={(e) => { e.preventDefault(); openBuyer(r); }}>{r.name}</a> : r.name}{r.b && Number(r.b.rating) ? <span className="stars"> {'★'.repeat(Number(r.b.rating))}</span> : null}</>} sub={r.b ? [r.b.buyer_type, r.b.town].filter(Boolean).join(' · ') || r.phone : 'Not a buyer yet'} /> },
-              { key: 'call', label: 'Needs a call', w: '24%', render: (r) => (r.calls.length ? r.calls.map((t) => <CallLine key={t.id} t={t} name={r.name} />) : <span className="muted small">—</span>) },
-              { key: 'wants', label: 'Wants', w: '17%', render: (r) => (r.b ? (wants(r.b).join(' · ') || <span className="muted small">Not set</span>) : '—') },
-              { key: 'status', label: 'Status', w: '8%', render: (r) => (r.b ? statusBadge(r.b) : '—') },
-              { key: 'talk', label: 'Last talked', w: '9%', render: (r) => (r.b ? <span className={/months/.test(lastTalk(r.b)) ? 'warn-text' : ''}>{lastTalk(r.b)}</span> : '—') },
-              { key: 'm', label: 'Matches', w: '7%', render: (r) => { if (!r.b) return '—'; const n = countMatches(r.b); return <Badge kind={n ? 'green' : 'gray'}>{n || 'None'}</Badge>; } },
-              { key: 'acts', label: '', w: '18%', render: (r) => <Acts r={r} /> },
+              { key: 'name', label: 'Buyer', w: '22%', render: (r) => <TwoLine main={<>{r.b ? <a href={`/admin/buyers/${r.b.id}`} onClick={(e) => { e.preventDefault(); openBuyer(r); }}>{r.name}</a> : r.name}{r.b && Number(r.b.rating) ? <span className="stars"> {'★'.repeat(Number(r.b.rating))}</span> : null}{r.b ? statusTag(r.b) : <> <Badge kind="gray">Not a buyer yet</Badge></>}</>} sub={[r.phone, r.b?.town].filter(Boolean).join(' · ')} /> },
+              { key: 'call', label: 'Next step', w: '20%', render: (r) => (r.calls.length ? r.calls.map((t) => <NextStep key={t.id} t={t} />) : <span className="muted small">—</span>) },
+              { key: 'wants', label: 'Wants', w: '24%', render: (r) => (r.b ? <TwoLine main={wants(r.b).join(' · ') || <span className="muted">Not set</span>} sub={matchLine(r.b)} /> : '—') },
+              { key: 'talk', label: 'Last talked', w: '11%', render: (r) => (r.b ? <span className={/months/.test(lastTalk(r.b)) ? 'warn-text' : ''}>{lastTalk(r.b)}</span> : '—') },
+              { key: 'acts', label: '', w: '23%', render: (r) => <Acts r={r} /> },
             ]} />
         </Card>
       )}
