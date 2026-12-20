@@ -621,3 +621,19 @@ button.quick:disabled{opacity:.7;cursor:default}
 .mk-what{min-width:0;overflow-wrap:anywhere}
 .mk-amt{font-weight:700;text-align:right;min-width:64px}
 .mk-total{margin:8px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+
+/* Listings grouped by year and month */
+.list-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:4px 0 18px}
+.list-bar .search{width:240px}
+.yr{margin-bottom:26px}
+.yr-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;font:800 26px var(--head);margin:0 0 12px}
+.yr-h span{font:600 14px var(--body,inherit);color:var(--muted)}
+.mo-card{margin-bottom:12px;overflow:hidden}
+.mo-head{display:flex;align-items:center;gap:14px;width:100%;border:0;background:none;padding:16px 20px;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.mo-head:hover{background:#FBF8F3}
+.mo-name{font:800 17px var(--head);min-width:110px}
+.mo-sum{flex:1;font-size:14px;color:var(--muted)}
+.mo-chev{flex:none;color:var(--muted);transition:transform .2s;transform:rotate(-90deg)}
+.mo-head[aria-expanded="true"] .mo-chev{transform:none}
+.mo-head[aria-expanded="true"]{border-bottom:1px solid var(--line)}
+@media (max-width:700px){.list-bar .search{width:100%}.mo-head{padding:14px 16px;flex-wrap:wrap;gap:2px 10px}.mo-sum{flex-basis:100%;order:3}.mo-name{min-width:0;flex:1}}
