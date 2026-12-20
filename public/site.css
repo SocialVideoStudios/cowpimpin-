@@ -433,3 +433,30 @@ body.pop-open{overflow:hidden}
 
 .page-back{display:inline-flex;align-items:center;height:34px;padding:0 14px;margin-bottom:14px;border-radius:17px;background:rgba(255,255,255,.92);color:#2A1C12;font:700 13px var(--head, sans-serif);letter-spacing:.5px;text-decoration:none;border:1px solid rgba(42,28,18,.15)}
 .page-back:hover{background:#fff}
+
+/* ---- Home page scroll effects (scroll.js adds .fx; nothing hides without it) ---- */
+.scroll-prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--rust),var(--rust-hi));transform-origin:0 50%;transform:scaleX(0);pointer-events:none}
+.fx .hero{min-height:100vh;min-height:100svh}
+.fx .hero-photo{will-change:transform;transform:scale(1.06)}
+.fx .hero-inner{will-change:transform,opacity}
+/* the hero headline arrives on load */
+.fx .hero-inner > *{animation:hero-in 1s cubic-bezier(.2,.7,.2,1) both}
+.fx .hero-inner > :nth-child(2){animation-delay:.12s}
+.fx .hero-inner > :nth-child(3){animation-delay:.26s}
+.fx .hero-inner > :nth-child(4){animation-delay:.4s}
+@keyframes hero-in{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+.scroll-cue{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;color:#E7DCCF;text-decoration:none;font:700 11px var(--head);letter-spacing:2.5px;text-transform:uppercase;transition:opacity .4s}
+.scroll-cue i{display:block;width:22px;height:36px;border:2px solid rgba(231,220,207,.7);border-radius:12px;position:relative}
+.scroll-cue i::after{content:"";position:absolute;left:50%;top:7px;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:#E7DCCF;animation:cue 1.8s ease-in-out infinite}
+@keyframes cue{0%{opacity:0;transform:translateY(-2px)}35%{opacity:1}100%{opacity:0;transform:translateY(12px)}}
+.past-hero .scroll-cue{opacity:0;pointer-events:none}
+/* rising into view */
+.fx [data-rv]{opacity:0;translate:0 30px;transition:opacity .9s cubic-bezier(.2,.7,.2,1) var(--d,0ms),translate .9s cubic-bezier(.2,.7,.2,1) var(--d,0ms)}
+.fx [data-rv="fade"]{translate:none;transition:opacity 1.2s ease var(--d,0ms)}
+.fx [data-rv].in{opacity:1;translate:0 0}
+.fx .shop-card[data-rv]{transition:opacity .9s cubic-bezier(.2,.7,.2,1) var(--d,0ms),translate .9s cubic-bezier(.2,.7,.2,1) var(--d,0ms),box-shadow .2s}
+.fx .shop-card[data-rv] img{scale:1.12;transition:transform .5s ease,scale 1.6s cubic-bezier(.2,.7,.2,1) var(--d,0ms)}
+.fx .shop-card[data-rv].in img{scale:1}
+.fx .about-photo,.fx .fee-photo{will-change:transform}
+.fx .facts strong,.fx .fee-row strong{font-variant-numeric:tabular-nums}
+@media (max-width:700px){.scroll-cue{bottom:84px}.fx [data-rv]{translate:0 20px}}
