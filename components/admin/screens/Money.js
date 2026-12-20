@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, byId, dealTotal, referralFee, hasReferrer, FINDERS_FEE, dealProfit } from '../store';
-import { PageHead, Tabs, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, money, shortDate, today, telHref } from '../ui';
-import { SPEND_FIELDS } from '../forms';
+import { useAdmin, byId, dealTotal, referralFee, hasReferrer, FINDERS_FEE, dealProfit, costInPeriod, monthlyRate } from '../store';
+import { listingSale } from '../listing-panel';
+import { PageHead, Tabs, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, money, shortDate, today, telHref, ask } from '../ui';
+import { spendFields, costFields } from '../forms';
 
 function since(period) {
   const d = new Date();
@@ -17,7 +18,7 @@ export default function Money() {
   const toPay = data.referrals.filter((r) => r.status === 'To pay').length;
   return (
     <>
-      <PageHead title="Money" sub="Sales, what Clay made, what sellers were paid, and marketing spend." />
+      <PageHead title="Money" sub="Sales, what sellers were paid, marketing by listing, regular costs, and what Clay kept." />
       {toPay > 0 && (
         <div className="alert">
           <span><strong>{toPay} finder's fee{toPay === 1 ? '' : 's'} to pay.</strong> Referrals and payouts have their own page now.</span>
@@ -33,6 +34,8 @@ function Sales() {
   const { data, create, update, remove, say } = useAdmin();
   const [period, setPeriod] = useState('month');
   const [edit, setEdit] = useState(null);
+  const [openL, setOpenL] = useState(null);
+  const [costEdit, setCostEdit] = useState(null);
   const from = since(period);
   const buyers = byId(data.buyers);
   const closed = data.deals.filter((d) => d.stage === 'Paid' && day(d.closed_on || d.updated_at) >= from);
@@ -41,10 +44,36 @@ function Sales() {
   const purchases = data.purchases.filter((p) => p.seller_paid && day(p.paid_on || p.bought_on) >= from).reduce((a, p) => a + (Number(p.cost) || 0), 0);
   const spendRows = data.spend.filter((s) => day(s.spent_on) >= from);
   const spend = spendRows.reduce((a, s) => a + (Number(s.amount) || 0), 0);
+  // Marketing grouped by listing: how much, where, who was paid, and what Clay kept on the sale.
+  const groups = new Map();
+  for (const x of spendRows) {
+    const key = x.listing_id || 'none';
+    const g = groups.get(key) || { key, total: 0, where: {}, who: new Set() };
+    g.total += Number(x.amount) || 0;
+    g.where[x.platform || 'Other'] = (g.where[x.platform || 'Other'] || 0) + (Number(x.amount) || 0);
+    if (x.vendor) g.who.add(x.vendor);
+    groups.set(key, g);
+  }
+  const byListing = [...groups.values()].map((g) => {
+    const l = g.key === 'none' ? null : data.listings.find((y) => y.id === g.key);
+    const sale = l ? listingSale(l, data) : null;
+    return {
+      key: String(g.key), total: g.total, where: Object.entries(g.where).sort((a2, b2) => b2[1] - a2[1]), who: [...g.who],
+      name: l ? l.name : 'General marketing', sub: l ? [l.lot ? `Lot ${l.lot}` : '', l.status].filter(Boolean).join(' · ') : 'Not tied to one listing',
+      sold: Boolean(sale), made: sale ? dealProfit(sale, data) : null,
+    };
+  }).sort((a2, b2) => (a2.key === 'none') - (b2.key === 'none') || b2.total - a2.total);
   const fees = closed.reduce((a, d) => a + referralFee(d), 0);
   const profits = closed.map((d) => dealProfit(d, data));
   const made = profits.reduce((a, p) => a + (p || 0), 0);
   const unknown = profits.filter((p) => p === null).length;
+  // Regular costs (monthly and so on) that came due in this period, and general marketing not tied to a listing.
+  const to = new Date().toISOString().slice(0, 10);
+  const costRows = [...data.costs].map((c) => ({ ...c, inPeriod: costInPeriod(c, from === '0000-00-00' ? '1900-01-01' : from, to), active: !c.ended_on || String(c.ended_on).slice(0, 10) >= to }));
+  const regular = costRows.reduce((a, c) => a + c.inPeriod, 0);
+  const perMonth = costRows.filter((c) => c.active).reduce((a, c) => a + monthlyRate(c), 0);
+  const general = spendRows.filter((x) => !x.listing_id).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+  const kept = made - general - regular;
   const listings = byId(data.listings);
   const salesRows = [...closed].sort((a, b) => String(b.closed_on || '').localeCompare(String(a.closed_on || '')));
 
@@ -67,8 +96,8 @@ function Sales() {
       <section className="stats4">
         <Stat label="Sales in" value={money(sales)} sub={`${closed.length} closed deal${closed.length === 1 ? '' : 's'}`} tone="green" />
         <Stat label="Paid to sellers" value={money(purchases)} sub="sale minus commission" />
-        <Stat label="Marketing spend" value={money(spend)} sub={`${spendRows.length} entr${spendRows.length === 1 ? 'y' : 'ies'}`} />
-        <Stat label="Clay made" value={money(made)} sub={unknown ? `${unknown} sale${unknown === 1 ? '' : 's'} missing Clay's commission` : fees ? `after ${money(fees)} in finder's fees` : 'after costs and fees'} tone="rust" />
+        <Stat label="Costs" value={money(spend + regular)} sub={`Marketing ${money(spend)} · Regular ${money(regular)}`} />
+        <Stat label="Clay kept" value={money(kept)} sub={unknown ? `${unknown} sale${unknown === 1 ? '' : 's'} missing Clay's commission` : "after finder's fees, marketing and regular costs"} tone="rust" />
       </section>
       <Card pad={false} title="Sales" right={<span className="muted small">Who bought what, and for how much</span>}>
         <Table minWidth={760} rows={salesRows}
@@ -94,20 +123,51 @@ function Sales() {
             { key: 'spend', label: 'Marketing spend', w: '27%', render: (r) => money(r.spend) },
           ]} />
       </Card>
-      <Card pad={false} title="Marketing spend">
-        <Table minWidth={560} rows={spendRows} onRow={(s) => setEdit(s)} empty={<Empty title="No spend logged in this period." />}
+      <Card pad={false} title="Regular costs" right={<><span className="muted small">{money(perMonth)} a month</span><Btn small onClick={() => setCostEdit({})}>+ Add a regular cost</Btn></>}>
+        <Table minWidth={720} rows={costRows} onRow={(c) => setCostEdit(c)}
+          empty={<Empty title="No regular costs yet." action={<Btn onClick={() => setCostEdit({})}>+ Add a regular cost</Btn>}>Add what Clay pays every month or year, like HerdYard or his phone bill. It counts toward every month on its own.</Empty>}
           cols={[
-            { key: 'spent_on', label: 'Date', w: '18%', render: (s) => shortDate(s.spent_on) },
-            { key: 'platform', label: 'Platform', w: '22%' },
-            { key: 'note', label: 'What for', w: '40%' },
-            { key: 'amount', label: 'Amount', w: '20%', render: (s) => money(s.amount, true) },
+            { key: 'vendor', label: 'Paid to', w: '28%', render: (c) => <TwoLine main={c.vendor} sub={c.what} /> },
+            { key: 'amt', label: 'Amount', w: '18%', render: (c) => <strong>{money(c.amount, true)} <span className="muted small">/ {String(c.every || 'Month').toLowerCase()}</span></strong> },
+            { key: 'since', label: 'Since', w: '16%', render: (c) => shortDate(c.started_on) },
+            { key: 'st', label: 'Status', w: '16%', render: (c) => (c.active ? <Badge kind="green">Paying</Badge> : <Badge kind="gray">Stopped {shortDate(c.ended_on)}</Badge>) },
+            { key: 'p', label: period === 'month' ? 'This month' : period === 'year' ? 'This year' : 'All time', w: '22%', render: (c) => money(c.inPeriod, true) },
           ]} />
       </Card>
+      <Card pad={false} title="Marketing by listing" right={<span className="muted small">Tap one to see its expenses below</span>}>
+        <Table minWidth={820} rows={byListing} rowKey={(r) => r.key} onRow={(r) => setOpenL(openL === r.key ? null : r.key)}
+          empty={<Empty title="No marketing logged in this period." action={<Btn onClick={() => setEdit({})}>+ Log marketing spend</Btn>}>Log what was spent, on which listing, where and with who.</Empty>}
+          cols={[
+            { key: 'l', label: 'Listing', w: '28%', render: (r) => <TwoLine main={r.name} sub={r.sub} /> },
+            { key: 'amt', label: 'Spent', w: '11%', render: (r) => <strong>{money(r.total, true)}</strong> },
+            { key: 'where', label: 'Where', w: '23%', render: (r) => r.where.map(([k, v]) => `${k} ${money(v)}`).join(' · ') },
+            { key: 'who', label: 'Paid to', w: '18%', render: (r) => r.who.join(', ') || <span className="muted small">—</span> },
+            { key: 'made', label: 'Clay made', w: '20%', render: (r) => (r.made === null ? <span className="muted small">{r.sold ? '—' : 'Not sold yet'}</span> : <TwoLine main={<strong>{money(r.made)}</strong>} sub="after finder's fee and marketing" />) },
+          ]} />
+      </Card>
+      <Card pad={false} title={openL ? `Expenses: ${byListing.find((r) => r.key === openL)?.name || ""}` : "Every expense"} right={openL ? <button type="button" className="linkbtn small" onClick={() => setOpenL(null)}>Show all</button> : null}>
+        <Table minWidth={760} rows={openL ? spendRows.filter((x) => String(x.listing_id || "none") === openL) : spendRows} onRow={(s) => setEdit(s)} empty={<Empty title="No spend logged in this period." />}
+          cols={[
+            { key: 'spent_on', label: 'Date', w: '12%', render: (s) => shortDate(s.spent_on) },
+            { key: 'listing', label: 'Listing', w: '28%', render: (s) => listings.get(s.listing_id)?.name || <span className="muted small">General marketing</span> },
+            { key: 'platform', label: 'Where', w: '15%' },
+            { key: 'vendor', label: 'Paid to', w: '15%', render: (s) => s.vendor || <span className="muted small">—</span> },
+            { key: 'note', label: 'What for', w: '18%' },
+            { key: 'amount', label: 'Amount', w: '12%', render: (s) => money(s.amount, true) },
+          ]} />
+      </Card>
+      {costEdit && (
+        <Modal title={costEdit.id ? 'Edit regular cost' : 'Add a regular cost'} onClose={() => setCostEdit(null)}>
+          <RecordForm fields={costFields(data.costs, data.spend)} initial={costEdit.id ? costEdit : { every: 'Month', started_on: today() }} onCancel={() => setCostEdit(null)} submitLabel="Save"
+            danger={costEdit.id ? <Btn kind="danger" onClick={async () => { if (await ask(`Delete ${costEdit.vendor}? To keep its history, set the date you stopped paying instead.`)) { await remove('costs', costEdit.id); setCostEdit(null); } }}>Delete</Btn> : null}
+            onSubmit={async (v) => { if (costEdit.id) await update('costs', costEdit.id, v); else await create('costs', v); say(`${v.vendor} saved.`); setCostEdit(null); }} />
+        </Modal>
+      )}
       {edit && (
         <Modal title={edit.id ? 'Edit spend' : 'Log marketing spend'} onClose={() => setEdit(null)}>
-          <RecordForm fields={SPEND_FIELDS} initial={edit.id ? edit : { spent_on: today() }} onCancel={() => setEdit(null)} submitLabel="Save"
+          <RecordForm fields={spendFields(data.listings, data.spend)} initial={edit.id ? { ...edit, listing_id: edit.listing_id ? String(edit.listing_id) : '' } : { spent_on: today() }} onCancel={() => setEdit(null)} submitLabel="Save"
             danger={edit.id ? <Btn kind="danger" onClick={async () => { await remove('spend', edit.id); setEdit(null); }}>Delete</Btn> : null}
-            onSubmit={async (v) => { if (edit.id) await update('spend', edit.id, v); else await create('spend', v); say('Saved.'); setEdit(null); }} />
+            onSubmit={async (v) => { const row = { ...v, listing_id: v.listing_id ? Number(v.listing_id) : null }; if (edit.id) await update('spend', edit.id, row); else await create('spend', row); say('Saved.'); setEdit(null); }} />
         </Modal>
       )}
     </>

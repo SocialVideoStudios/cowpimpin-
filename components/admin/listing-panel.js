@@ -3,12 +3,13 @@
 // it went to (and how interested they are), what similar cattle sold for, and team notes.
 // The cattle themselves (name, price, head, photos, write-up) come from HerdYard.
 import { useEffect, useMemo, useState } from 'react';
-import { useAdmin, api, byId, dealTotal, matchLevel, buyerRank, buyerResting, pricePerHead, PRICED_BY, referralPayout, FINDERS_FEE } from './store';
-import { Modal, Badge, Btn, money, shortDate, today, telHref } from './ui';
+import { useAdmin, api, byId, dealTotal, matchLevel, buyerRank, buyerResting, pricePerHead, PRICED_BY, referralPayout, FINDERS_FEE, dealProfit } from './store';
+import { Modal, Badge, Btn, money, shortDate, today, telHref, RecordForm } from './ui';
 import { HY_MANAGE } from './shared';
 import BuyerPicker from './buyer-picker';
 import SellerPicker from './seller-picker';
 import ActivityMap from './activity-map';
+import { spendFields } from './forms';
 
 const INTEREST = ['Interested', 'Wants a price', 'Passed', 'No answer'];
 const INTEREST_KIND = { Interested: 'green', 'Wants a price': 'amber', Passed: 'gray', 'No answer': 'gray' };
@@ -33,6 +34,7 @@ export default function ListingPanel({ listing, onClose, startView = 'main' }) {
   if (view === 'send') return <SendToBuyers l={l} onClose={onClose} onBack={() => setView('main')} />;
   if (view === 'hold') return <HoldForm l={l} onClose={onClose} onBack={() => setView('main')} />;
   if (view === 'map') return <ActivityMap listing={l} onClose={() => setView('main')} />;
+  if (view === 'spend') return <SpendForm l={l} onClose={() => setView('main')} />;
 
   async function setStatus(s) {
     if (s === l.status) return;
@@ -79,6 +81,7 @@ export default function ListingPanel({ listing, onClose, startView = 'main' }) {
         )}
         {l.status === 'Sold' && sends.length > 0 && <p className="muted small">Went out to {sends.length} buyer{sends.length === 1 ? '' : 's'}.</p>}
 
+        <MarketingBox l={l} sale={sale} onAdd={() => setView('spend')} />
         <Comps l={l} />
 
         <section className="lp-box">
@@ -497,5 +500,42 @@ function PeopleBox({ l, sale, buyers, onRecord, onMap }) {
           : <button type="button" className="linkbtn" onClick={() => setEditing('referrer')}>Add referrer</button>)}
       </div>
     </section>
+  );
+}
+
+// Marketing on this listing: every expense (where, who, how much) and what Clay keeps after it.
+function MarketingBox({ l, sale, onAdd }) {
+  const { data } = useAdmin();
+  const rows = data.spend.filter((x) => x.listing_id === l.id).sort((a, b) => String(b.spent_on).localeCompare(String(a.spent_on)));
+  const total = rows.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+  const made = sale ? dealProfit(sale, data) : null;
+  return (
+    <section className="lp-box">
+      <div className="lp-head"><h3>Marketing</h3><Btn small kind="ghost" onClick={onAdd}>+ Add spend</Btn></div>
+      {rows.length ? (
+        <>
+          <ul className="mk-list">
+            {rows.map((x) => (
+              <li key={x.id}>
+                <span className="mk-what"><strong>{x.platform || 'Other'}</strong>{x.vendor ? ` · ${x.vendor}` : ''}{x.note ? <span className="muted"> · {x.note}</span> : null}</span>
+                <span className="muted small">{shortDate(x.spent_on)}</span>
+                <span className="mk-amt">{money(x.amount, true)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mk-total">Spent <strong>{money(total, true)}</strong>{made !== null ? <> · Clay kept <strong>{money(made)}</strong> after the finder's fee and marketing</> : null}</p>
+        </>
+      ) : <p className="muted small">Nothing spent on this one yet. Log boosted posts, photo shoots and printing here.</p>}
+    </section>
+  );
+}
+
+function SpendForm({ l, onClose }) {
+  const { data, create, say } = useAdmin();
+  return (
+    <Modal title={`Marketing for ${l.name}`} onClose={onClose}>
+      <RecordForm fields={spendFields(data.listings, data.spend).filter((f) => f.k !== 'listing_id')} initial={{ spent_on: today() }} onCancel={onClose} submitLabel="Save spend"
+        onSubmit={async (v) => { await create('spend', { ...v, listing_id: l.id }); say(`${money(v.amount, true)} logged for ${l.name}.`); onClose(); }} />
+    </Modal>
   );
 }

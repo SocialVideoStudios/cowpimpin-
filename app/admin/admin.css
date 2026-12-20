@@ -613,3 +613,11 @@ button.quick:disabled{opacity:.7;cursor:default}
 .pl-chip{--c:#8A7B6E}
 .pl-chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
 .pl-chip.has span{background:var(--c)}
+
+/* Marketing per listing */
+.mk-list{list-style:none;margin:0;padding:0}
+.mk-list li{display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;align-items:baseline;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.mk-list li:first-child{border-top:0}
+.mk-what{min-width:0;overflow-wrap:anywhere}
+.mk-amt{font-weight:700;text-align:right;min-width:64px}
+.mk-total{margin:8px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:14px}

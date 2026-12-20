@@ -149,12 +149,26 @@ export const loadFields = (deals) => [
   { k: 'status', label: 'Status', type: 'select', options: ['Scheduled', 'Loaded', 'Delivered'], blank: false, default: 'Scheduled', half: true },
 ];
 
-export const SPEND_FIELDS = [
-  { k: 'spent_on', label: 'Date', type: 'date', req: true, half: true },
+export const SPEND_PLATFORMS = ['Facebook', 'Instagram', 'TikTok', 'YouTube', 'Website', 'HerdYard', 'Cattle Alert', 'Photo / video', 'Printing', 'Radio / paper', 'Other'];
+// Marketing spend: what, which listing it was for, where it went and who got paid.
+export const spendFields = (listings = [], spend = []) => [
   { k: 'amount', label: 'Amount ($)', type: 'money', req: true, half: true },
-  { k: 'platform', label: 'Platform', type: 'select', options: ['Facebook', 'Instagram', 'TikTok', 'YouTube', 'Website', 'HerdYard', 'Photo / video', 'Printing', 'Other'], half: true },
-  { k: 'note', label: 'What for', half: true, placeholder: 'Boosted post, Anna shoot…' },
+  { k: 'spent_on', label: 'Date', type: 'date', req: true, half: true },
+  { k: 'listing_id', label: 'For which listing', type: 'select', options: [...listings].filter((l) => !l.hy_history).sort((x, y) => (x.status === 'Sold') - (y.status === 'Sold') || String(y.created_at).localeCompare(String(x.created_at))).map((l) => ({ value: String(l.id), label: `${l.name}${l.lot ? ` · Lot ${l.lot}` : ''}` })), blankLabel: 'Not for one listing (general marketing)' },
+  { k: 'platform', label: 'Where', type: 'select', options: SPEND_PLATFORMS, req: true, half: true },
+  { k: 'vendor', label: 'Paid to', half: true, placeholder: 'Anna, Facebook, the printer…', suggest: [...new Set(spend.map((x) => x.vendor).filter(Boolean))] },
+  { k: 'note', label: 'What for', placeholder: 'Boosted post, photo and video shoot…' },
 ];
+// Regular costs (HerdYard every month, phone bill…). Vendors you've used before are suggested.
+export const costFields = (costs = [], spend = []) => [
+  { k: 'vendor', label: 'Paid to', req: true, placeholder: 'HerdYard', suggest: [...new Set([...costs.map((x) => x.vendor), ...spend.map((x) => x.vendor)].filter(Boolean))] },
+  { k: 'what', label: 'What for', placeholder: 'Website and listings' },
+  { k: 'amount', label: 'Amount ($)', type: 'money', req: true, half: true },
+  { k: 'every', label: 'How often', type: 'select', options: ['Week', 'Month', 'Quarter', 'Year'].map((x) => ({ value: x, label: `Every ${x.toLowerCase()}` })), blank: false, default: 'Month', half: true },
+  { k: 'started_on', label: 'Started', type: 'date', req: true, half: true },
+  { k: 'ended_on', label: 'Stopped', type: 'date', half: true, hint: 'Leave empty while you still pay it.' },
+];
+export const SPEND_FIELDS = spendFields();
 
 export const purchaseFields = (sellers, listings) => [
   { k: 'seller_id', label: 'Seller', req: true, type: 'custom', render: (value, onChange) => <SellerPicker value={value} onChange={onChange} /> },

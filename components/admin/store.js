@@ -6,7 +6,7 @@ export const useAdmin = () => useContext(Ctx);
 
 export const TABLE_NAMES = [
   'listings', 'buyers', 'buyer_notes', 'leads', 'tasks', 'sellers', 'submissions',
-  'purchases', 'deals', 'loads', 'spend', 'shoots', 'market_prices', 'sends', 'referrers', 'referrals', 'pipeline',
+  'purchases', 'deals', 'loads', 'spend', 'shoots', 'market_prices', 'sends', 'referrers', 'referrals', 'pipeline', 'costs',
 ];
 
 export async function api(path, { method = 'GET', body } = {}) {
@@ -75,10 +75,36 @@ export function lastTalk(b) {
   return `${Math.round(days / 30)} months ago`;
 }
 
-// What Clay made on a deal. Bought-and-sold: sale − what he paid − freight − finder's fee.
-// Brokered: his commission − finder's fee. Returns null when there isn't enough to tell.
+// Regular costs: how many times one comes due between two dates, and what that adds up to.
+const STEP = { Week: [0, 7], Month: [1, 0], Quarter: [3, 0], Year: [12, 0] };
+export function costInPeriod(c, from, to) {
+  const [months, days] = STEP[c.every] || STEP.Month;
+  const start = String(c.started_on || '').slice(0, 10);
+  const end = [String(c.ended_on || '').slice(0, 10), to].filter(Boolean).sort()[0];
+  if (!start) return 0;
+  let n = 0; const d = new Date(`${start}T12:00:00`); let guard = 0;
+  while (guard++ < 2000) {
+    const iso = d.toISOString().slice(0, 10);
+    if (iso > end) break;
+    if (iso >= from) n++;
+    if (months) d.setMonth(d.getMonth() + months); else d.setDate(d.getDate() + days);
+  }
+  return n * (Number(c.amount) || 0);
+}
+export function monthlyRate(c) {
+  const a = Number(c.amount) || 0;
+  return { Week: (a * 52) / 12, Month: a, Quarter: a / 3, Year: a / 12 }[c.every] ?? a;
+}
+
+// Marketing spent on one listing.
+export function listingSpend(listingId, data) {
+  return listingId ? data.spend.filter((s) => s.listing_id === listingId).reduce((a, s) => a + (Number(s.amount) || 0), 0) : 0;
+}
+
+// What Clay made on a deal. Bought-and-sold: sale − what he paid − freight − finder's fee − marketing.
+// Brokered: his commission − finder's fee − marketing on that listing. Returns null when there isn't enough to tell.
 export function dealProfit(d, data) {
-  const fee = referralFee(d);
+  const fee = referralFee(d) + listingSpend(d.listing_id, data);
   const freight = data.loads.filter((l) => l.deal_id === d.id).reduce((a, l) => a + (Number(l.freight) || 0), 0);
   const cost = d.listing_id ? data.purchases.filter((p) => p.listing_id === d.listing_id).reduce((a, p) => a + (Number(p.cost) || 0), 0) : 0;
   if (cost > 0) { const t = dealTotal(d); return t ? t - cost - freight - fee : null; }
