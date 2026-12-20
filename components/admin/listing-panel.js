@@ -4,7 +4,7 @@
 // The cattle themselves (name, price, head, photos, write-up) come from HerdYard.
 import { useEffect, useMemo, useState } from 'react';
 import { useAdmin, api, byId, dealTotal, matchLevel, buyerRank, buyerResting, pricePerHead, PRICED_BY, referralPayout, FINDERS_FEE, dealProfit } from './store';
-import { Modal, Badge, Btn, money, shortDate, today, telHref, RecordForm } from './ui';
+import { Modal, Badge, Btn, money, shortDate, today, telHref, RecordForm, dateRange } from './ui';
 import { HY_MANAGE } from './shared';
 import BuyerPicker from './buyer-picker';
 import SellerPicker from './seller-picker';
@@ -517,8 +517,8 @@ function MarketingBox({ l, sale, onAdd }) {
           <ul className="mk-list">
             {rows.map((x) => (
               <li key={x.id}>
-                <span className="mk-what"><strong>{x.platform || 'Other'}</strong>{x.vendor ? ` · ${x.vendor}` : ''}{x.note ? <span className="muted"> · {x.note}</span> : null}</span>
-                <span className="muted small">{shortDate(x.spent_on)}</span>
+                <span className="mk-what"><strong>{x.vendor || x.platform || 'Marketing'}</strong>{x.note ? <span className="muted"> · {x.note}</span> : null}</span>
+                <span className="muted small">{dateRange(x.spent_on, x.ends_on)}</span>
                 <span className="mk-amt">{money(x.amount, true)}</span>
               </li>
             ))}
@@ -534,8 +534,8 @@ function SpendForm({ l, onClose }) {
   const { data, create, say } = useAdmin();
   return (
     <Modal title={`Marketing for ${l.name}`} onClose={onClose}>
-      <RecordForm fields={spendFields(data.listings, data.spend).filter((f) => f.k !== 'listing_id')} initial={{ spent_on: today() }} onCancel={onClose} submitLabel="Save spend"
-        onSubmit={async (v) => { await create('spend', { ...v, listing_id: l.id }); say(`${money(v.amount, true)} logged for ${l.name}.`); onClose(); }} />
+      <RecordForm fields={spendFields(data.listings, data.spend, { withListing: false })} initial={{ spent_on: today() }} onCancel={onClose} submitLabel="Save spend"
+        onSubmit={async (v) => { await create('spend', { ...v, platform: v.vendor, listing_id: l.id }); say(`${money(v.amount, true)} logged for ${l.name}.`); onClose(); }} />
     </Modal>
   );
 }

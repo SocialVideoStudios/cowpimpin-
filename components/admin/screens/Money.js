@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, byId, dealTotal, referralFee, hasReferrer, FINDERS_FEE, dealProfit, costInPeriod, monthlyRate } from '../store';
+import { useAdmin, byId, dealTotal, referralFee, hasReferrer, FINDERS_FEE, dealProfit, costInPeriod, monthlyRate, SOURCES } from '../store';
 import { listingSale } from '../listing-panel';
-import { PageHead, Tabs, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, money, shortDate, today, telHref, ask } from '../ui';
+import { PageHead, Tabs, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, money, shortDate, today, telHref, ask, dateRange } from '../ui';
 import { spendFields, costFields } from '../forms';
 
 function since(period) {
@@ -50,8 +50,8 @@ function Sales() {
     const key = x.listing_id || 'none';
     const g = groups.get(key) || { key, total: 0, where: {}, who: new Set() };
     g.total += Number(x.amount) || 0;
-    g.where[x.platform || 'Other'] = (g.where[x.platform || 'Other'] || 0) + (Number(x.amount) || 0);
-    if (x.vendor) g.who.add(x.vendor);
+    const who = x.vendor || x.platform || 'Other';
+    g.where[who] = (g.where[who] || 0) + (Number(x.amount) || 0);
     groups.set(key, g);
   }
   const byListing = [...groups.values()].map((g) => {
@@ -84,7 +84,9 @@ function Sales() {
     byPlatform[src].deals++; byPlatform[src].head += Number(d.head) || 0; byPlatform[src].total += dealTotal(d);
   }
   for (const s of spendRows) {
-    const p = s.platform || 'Other';
+    // Only marketing paid to a platform buyers find Clay on (Facebook, Cattle Alert…) belongs here.
+    const p = SOURCES.find((x) => x.toLowerCase() === String(s.vendor || s.platform || '').toLowerCase());
+    if (!p) continue;
     byPlatform[p] = byPlatform[p] || { platform: p, deals: 0, head: 0, total: 0, spend: 0 };
     byPlatform[p].spend += Number(s.amount) || 0;
   }
@@ -120,7 +122,7 @@ function Sales() {
             { key: 'deals', label: 'Deals', w: '12%' },
             { key: 'head', label: 'Head sold', w: '15%' },
             { key: 'total', label: 'Sales', w: '18%', render: (r) => money(r.total) },
-            { key: 'spend', label: 'Marketing spend', w: '27%', render: (r) => money(r.spend) },
+            { key: 'spend', label: 'Marketing with them', w: '27%', render: (r) => money(r.spend) },
           ]} />
       </Card>
       <Card pad={false} title="Regular costs" right={<><span className="muted small">{money(perMonth)} a month</span><Btn small onClick={() => setCostEdit({})}>+ Add a regular cost</Btn></>}>
@@ -140,19 +142,17 @@ function Sales() {
           cols={[
             { key: 'l', label: 'Listing', w: '28%', render: (r) => <TwoLine main={r.name} sub={r.sub} /> },
             { key: 'amt', label: 'Spent', w: '11%', render: (r) => <strong>{money(r.total, true)}</strong> },
-            { key: 'where', label: 'Where', w: '23%', render: (r) => r.where.map(([k, v]) => `${k} ${money(v)}`).join(' · ') },
-            { key: 'who', label: 'Paid to', w: '18%', render: (r) => r.who.join(', ') || <span className="muted small">—</span> },
+            { key: 'where', label: 'Vendors', w: '41%', render: (r) => r.where.map(([k, v]) => `${k} ${money(v)}`).join(' · ') },
             { key: 'made', label: 'Clay made', w: '20%', render: (r) => (r.made === null ? <span className="muted small">{r.sold ? '—' : 'Not sold yet'}</span> : <TwoLine main={<strong>{money(r.made)}</strong>} sub="after finder's fee and marketing" />) },
           ]} />
       </Card>
       <Card pad={false} title={openL ? `Expenses: ${byListing.find((r) => r.key === openL)?.name || ""}` : "Every expense"} right={openL ? <button type="button" className="linkbtn small" onClick={() => setOpenL(null)}>Show all</button> : null}>
         <Table minWidth={760} rows={openL ? spendRows.filter((x) => String(x.listing_id || "none") === openL) : spendRows} onRow={(s) => setEdit(s)} empty={<Empty title="No spend logged in this period." />}
           cols={[
-            { key: 'spent_on', label: 'Date', w: '12%', render: (s) => shortDate(s.spent_on) },
+            { key: 'spent_on', label: 'Ran', w: '16%', render: (s) => dateRange(s.spent_on, s.ends_on) },
             { key: 'listing', label: 'Listing', w: '28%', render: (s) => listings.get(s.listing_id)?.name || <span className="muted small">General marketing</span> },
-            { key: 'platform', label: 'Where', w: '15%' },
-            { key: 'vendor', label: 'Paid to', w: '15%', render: (s) => s.vendor || <span className="muted small">—</span> },
-            { key: 'note', label: 'What for', w: '18%' },
+            { key: 'vendor', label: 'Vendor', w: '18%', render: (s) => s.vendor || s.platform || <span className="muted small">—</span> },
+            { key: 'note', label: 'What for', w: '24%' },
             { key: 'amount', label: 'Amount', w: '12%', render: (s) => money(s.amount, true) },
           ]} />
       </Card>
@@ -167,7 +167,7 @@ function Sales() {
         <Modal title={edit.id ? 'Edit spend' : 'Log marketing spend'} onClose={() => setEdit(null)}>
           <RecordForm fields={spendFields(data.listings, data.spend)} initial={edit.id ? { ...edit, listing_id: edit.listing_id ? String(edit.listing_id) : '' } : { spent_on: today() }} onCancel={() => setEdit(null)} submitLabel="Save"
             danger={edit.id ? <Btn kind="danger" onClick={async () => { await remove('spend', edit.id); setEdit(null); }}>Delete</Btn> : null}
-            onSubmit={async (v) => { const row = { ...v, listing_id: v.listing_id ? Number(v.listing_id) : null }; if (edit.id) await update('spend', edit.id, row); else await create('spend', row); say('Saved.'); setEdit(null); }} />
+            onSubmit={async (v) => { const row = { ...v, platform: v.vendor, listing_id: v.listing_id ? Number(v.listing_id) : null }; if (edit.id) await update('spend', edit.id, row); else await create('spend', row); say('Saved.'); setEdit(null); }} />
         </Modal>
       )}
     </>

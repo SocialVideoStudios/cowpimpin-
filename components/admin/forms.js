@@ -150,14 +150,14 @@ export const loadFields = (deals) => [
 ];
 
 export const SPEND_PLATFORMS = ['Facebook', 'Instagram', 'TikTok', 'YouTube', 'Website', 'HerdYard', 'Cattle Alert', 'Photo / video', 'Printing', 'Radio / paper', 'Other'];
-// Marketing spend: what, which listing it was for, where it went and who got paid.
-export const spendFields = (listings = [], spend = []) => [
-  { k: 'amount', label: 'Amount ($)', type: 'money', req: true, half: true },
-  { k: 'spent_on', label: 'Date', type: 'date', req: true, half: true },
-  { k: 'listing_id', label: 'For which listing', type: 'select', options: [...listings].filter((l) => !l.hy_history).sort((x, y) => (x.status === 'Sold') - (y.status === 'Sold') || String(y.created_at).localeCompare(String(x.created_at))).map((l) => ({ value: String(l.id), label: `${l.name}${l.lot ? ` · Lot ${l.lot}` : ''}` })), blankLabel: 'Not for one listing (general marketing)' },
-  { k: 'platform', label: 'Where', type: 'select', options: SPEND_PLATFORMS, req: true, half: true },
-  { k: 'vendor', label: 'Paid to', half: true, placeholder: 'Anna, Facebook, the printer…', suggest: [...new Set(spend.map((x) => x.vendor).filter(Boolean))] },
+// Marketing spend: amount, vendor, what for, and the dates it ran. On the Money page it also asks which listing.
+export const spendFields = (listings = [], spend = [], { withListing = true } = {}) => [
+  { k: 'amount', label: 'Amount ($)', type: 'money', req: true },
+  { k: 'vendor', label: 'Vendor', req: true, placeholder: 'Facebook, Anna Kubala, El Campo Printing…', suggest: [...new Set(spend.map((x) => x.vendor).filter(Boolean))] },
   { k: 'note', label: 'What for', placeholder: 'Boosted post, photo and video shoot…' },
+  { k: 'spent_on', label: 'Ran from', type: 'date', req: true, half: true },
+  { k: 'ends_on', label: 'To', type: 'date', half: true, hint: 'Leave empty if it was one day.' },
+  ...(withListing ? [{ k: 'listing_id', label: 'For which listing', type: 'select', options: [...listings].filter((l) => !l.hy_history).sort((x, y) => (x.status === 'Sold') - (y.status === 'Sold') || String(y.created_at).localeCompare(String(x.created_at))).map((l) => ({ value: String(l.id), label: `${l.name}${l.lot ? ` · Lot ${l.lot}` : ''}` })), blankLabel: 'Not for one listing (general marketing)' }] : []),
 ];
 // Regular costs (HerdYard every month, phone bill…). Vendors you've used before are suggested.
 export const costFields = (costs = [], spend = []) => [

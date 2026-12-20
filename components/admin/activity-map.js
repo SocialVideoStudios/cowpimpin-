@@ -69,7 +69,7 @@ export function activityOf(listing, data) {
   const ev = (when, what, who) => when && events.push({ when: String(when).slice(0, 10), what, who });
   if (lead) ev(lead.created_at, `${lead.name} reached out to sell`, lead.source || 'Website');
   ev(l.created_at, 'Listed in HerdYard', l.lot ? `Lot ${l.lot}` : '');
-  for (const x of data.spend.filter((y) => y.listing_id === l.id)) ev(x.spent_on, `Marketing: ${x.platform || 'Other'}${x.vendor ? ` with ${x.vendor}` : ''}`, money(x.amount, true));
+  for (const x of data.spend.filter((y) => y.listing_id === l.id)) ev(x.spent_on, `Marketing with ${x.vendor || x.platform || 'a vendor'}${x.note ? `: ${x.note.toLowerCase()}` : ''}`, money(x.amount, true));
   if (sale) ev(sale.created_at, `Sold to ${buyer?.name || 'a buyer'}`, total ? money(total) : '');
   if (sale?.deposit_paid) ev(sale.deposit_due || sale.created_at, 'Deposit in', sale.deposit ? money(sale.deposit) : '');
   if (sale?.stage === 'Paid') ev(sale.closed_on, 'Buyer paid', total ? money(total) : '');

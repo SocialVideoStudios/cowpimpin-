@@ -383,3 +383,10 @@ export function AskHost() {
     </div>
   );
 }
+
+// "Dec 3 – Dec 8", or one date when it ran a single day.
+export function dateRange(a, b) {
+  const x = a ? String(a).slice(0, 10) : ''; const y = b ? String(b).slice(0, 10) : '';
+  if (!x) return '—';
+  return y && y !== x ? `${shortDate(x)} – ${shortDate(y)}` : shortDate(x);
+}
