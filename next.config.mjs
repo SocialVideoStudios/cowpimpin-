@@ -8,6 +8,7 @@ const nextConfig = {
         { source: '/', destination: '/index.html' },
         { source: '/sell', destination: '/sell.html' },
         { source: '/cattle', destination: '/cattle.html' },
+        { source: '/merch', destination: '/merch.html' },
       ],
     };
   },
