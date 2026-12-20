@@ -136,7 +136,7 @@ export default function Listings() {
                 return (
                   <li key={s.id} className="list-item row-item">
                     <span className="daybox">{d ? <>{d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}<br />{d.getDate()}</> : 'TBD'}</span>
-                    <span className="grow-1"><strong>{l ? l.name : 'Listing'}</strong><span className="muted small block">{[s.who, s.shoot_time, s.place].filter(Boolean).join(' · ') || 'Pick a day'}</span></span>
+                    <span className="grow-1"><strong>{l ? l.name : `Photo shoot${s.place ? `: ${s.place}` : ''}`}</strong><span className="muted small block">{[s.who, s.shoot_time, s.place].filter(Boolean).join(' · ') || 'Pick a day'}</span></span>
                     <Badge kind={s.status === 'Booked' ? 'blue' : 'amber'}>{s.status}</Badge>
                     <button type="button" className="linkbtn" onClick={async () => { await update('shoots', s.id, { status: 'Done' }); say('Shoot marked done. Add the photo count on the listing.'); }}>Done</button>
                   </li>

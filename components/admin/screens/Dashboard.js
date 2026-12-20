@@ -22,10 +22,17 @@ export default function Dashboard() {
   const noSale = L.filter((l) => l.status === 'Sold' && !l.hy_history && !listingSale(l, data) && String(l.sold_date || '') >= monthStart());
   const hyUnsold = [...new Map(data.deals.map((d) => needsHySold(d, byListing)).filter(Boolean).map((l) => [l.id, l])).values()];
   const toCall = [
-    ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, name: t.person, phone: t.phone, href: '/admin/buyers', why: t.kind || 'Follow-up', note: t.reason, at: t.created_at })),
-    ...data.leads.filter((l) => l.status === 'New').map((l) => { const m = leadMatches(l, L); return { key: `l${l.id}`, name: l.name, phone: l.phone || l.referrer_phone, href: l.kind === 'Seller' ? '/admin/pipeline' : '/admin/pipeline?tab=buyers', why: l.kind === 'Seller' ? 'Seller lead' : 'New lead', note: [l.wants, l.source].filter(Boolean).join(' · '), match: m.length ? m.map((x) => x.name).join(', ') : '', at: l.created_at }; }),
+    ...data.tasks.filter((t) => !t.done).map((t) => ({ table: 'tasks', id: t.id, key: `t${t.id}`, name: t.person, phone: t.phone, href: '/admin/buyers', why: t.kind || 'Follow-up', note: t.reason, at: t.created_at })),
+    ...data.leads.filter((l) => l.status === 'New').map((l) => { const m = leadMatches(l, L); return { table: 'leads', id: l.id, key: `l${l.id}`, name: l.name, phone: l.phone || l.referrer_phone, href: l.kind === 'Seller' ? '/admin/pipeline' : '/admin/pipeline?tab=buyers', why: l.kind === 'Seller' ? 'Seller lead' : 'New lead', note: [l.wants, l.source].filter(Boolean).join(' · '), match: m.length ? m.map((x) => x.name).join(', ') : '', at: l.created_at }; }),
   ];
   const newLeads = data.leads.filter((l) => l.status === 'New').length;
+  // "Called" right on the Dashboard: a call-list item is done, a new lead moves to Contacted.
+  async function called(c) {
+    try {
+      await update(c.table, c.id, c.table === 'tasks' ? { done: true } : { status: 'Called' });
+      say(`Marked ${c.name} as called.`);
+    } catch (e) { say(e.message, true); }
+  }
   const waitingPrice = data.tasks.filter((t) => !t.done && t.kind === 'Wants a price').length;
 
 
@@ -84,7 +91,10 @@ export default function Dashboard() {
                   <div className="li-top"><button type="button" className="lead-name" onClick={() => go(c.href)}>{c.name}</button><Badge kind={c.why === 'Match' ? 'rust' : c.why === 'Wants a price' ? 'amber' : c.why === 'New lead' ? 'blue' : c.why === 'Seller lead' ? 'purple' : 'gray'}>{c.why}</Badge></div>
                   <span className="muted small">{c.note || ago(c.at)}</span>
                   {c.match && <span className="match-hint">Matches: {c.match}</span>}
-                  {c.phone && <a className="small call-link" href={telHref(c.phone)}>Call {c.phone}</a>}
+                  <span className="dash-acts">
+                    {c.phone && <a className="small call-link" href={telHref(c.phone)}>Call {c.phone}</a>}
+                    <button type="button" className="done-btn" onClick={() => called(c)} aria-label={`Mark ${c.name} as called`}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>Called</button>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -93,7 +103,7 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <section className="two-col">
+      <section className={L.some((l) => l.status === 'Available') ? '' : 'two-col'}>
         <Card pad={false} title="Trucking this week" right={<button type="button" className="linkbtn" onClick={() => go('/admin/pipeline?tab=trucking')}>All loads</button>}>
           {loadsSoon.length ? (
             <ul className="list">
@@ -110,11 +120,11 @@ export default function Dashboard() {
             </ul>
           ) : <Empty title="No loads this week.">Schedule one from a sale, or on the Pipeline's Trucking tab.</Empty>}
         </Card>
-        <div className="card pad dark-card">
-          <h2>New cattle in?</h2>
+        {!L.some((l) => l.status === 'Available') && <div className="card pad dark-card">
+          <h2>Nothing for sale right now</h2>
           <p>List the group in HerdYard. It shows up here on its own, and buyers whose wish lists match land on the Buyers page so Clay can call them first.</p>
           <div className="btn-row"><a className="btn btn-primary" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">Open HerdYard ↗</a><Btn kind="ghost" onClick={() => syncHy(true)} disabled={hy.busy}>{hy.busy ? 'Syncing…' : 'Sync now'}</Btn></div>
-        </div>
+        </div>}
       </section>
 
       {logLead && (

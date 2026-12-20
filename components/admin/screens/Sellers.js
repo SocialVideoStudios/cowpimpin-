@@ -135,7 +135,11 @@ export default function Sellers() {
         <Modal title={sellerEdit.id ? 'Edit seller' : 'Add a seller'} onClose={() => setSellerEdit(null)}>
           <RecordForm fields={SELLER_FIELDS} initial={sellerEdit} onCancel={() => setSellerEdit(null)} submitLabel="Save seller"
             danger={sellerEdit.id ? <Btn kind="danger" onClick={async () => { if ((await ask(`Remove ${sellerEdit.name} as a seller? Their listings and payment records stay, without a seller name. This can't be undone.`))) { await remove('sellers', sellerEdit.id); say(`${sellerEdit.name} removed.`); setSellerEdit(null); } }}>Remove seller</Btn> : null}
-            onSubmit={async (v) => { if (sellerEdit.id) await update('sellers', sellerEdit.id, v); else await create('sellers', v); say('Seller saved.'); setSellerEdit(null); }} />
+            onSubmit={async (v) => {
+              if (sellerEdit.id) { await update('sellers', sellerEdit.id, v); say('Seller saved.'); }
+              else { const s2 = await create('sellers', v); await create('pipeline', { seller_id: s2.id, stage: 'agreement' }); say(`${s2.name} added. Their cattle are on the Pipeline at Agreement signed.`); }
+              setSellerEdit(null);
+            }} />
         </Modal>
       )}
       {purchaseEdit && (

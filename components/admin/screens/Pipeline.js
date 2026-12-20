@@ -4,8 +4,8 @@
 // the sale, the load) ask for it, and cards move on their own when the work is recorded elsewhere.
 import { useMemo, useState } from 'react';
 import { useAdmin, findDuplicate, dealTotal, referralPayout } from '../store';
-import { PageHead, Btn, Modal, RecordForm, Tabs, money, today, telHref, smsHref, ago } from '../ui';
-import { LEAD_FIELDS, loadFields } from '../forms';
+import { PageHead, Btn, Modal, RecordForm, Tabs, money, today, telHref, smsHref, ago, shortDate } from '../ui';
+import { LEAD_FIELDS, loadFields, SHOOT_FIELDS } from '../forms';
 import { HY_MANAGE } from '../shared';
 import ListingPanel, { listingSale } from '../listing-panel';
 import BuyerLeads, { MakeClient } from './Leads';
@@ -261,7 +261,8 @@ function LinkListing({ card, to, onClose }) {
 
 // Tapping a card: who's on it, notes, and a stage picker.
 function CardModal({ card, onClose, onMove }) {
-  const { data, update, say } = useAdmin();
+  const { data, create, update, say } = useAdmin();
+  const [shoot, setShoot] = useState(false);
   const info = cardInfo(card, data);
   const [notes, setNotes] = useState(card.notes || '');
   const [panel, setPanel] = useState(false);
@@ -269,12 +270,24 @@ function CardModal({ card, onClose, onMove }) {
   if (panel && info.listing) return <ListingPanel listing={info.listing} onClose={onClose} />;
   if (map && info.listing) return <ActivityMap listing={info.listing} onClose={() => setMap(false)} />;
   const person = info.lead || info.seller;
+  const where = info.listing?.location || info.lead?.town || info.seller?.town || '';
+  const booked = data.shoots.find((x) => x.status !== 'Done' && ((info.listing && x.listing_id === info.listing.id) || (!x.listing_id && person && String(x.place || '').startsWith(person.name))));
+  if (shoot) return (
+    <Modal title="Book the photo shoot" onClose={() => setShoot(false)}>
+      <RecordForm fields={SHOOT_FIELDS(data.listings).filter((f) => f.k !== 'listing_id')} initial={{ who: 'Anna', status: 'Booked', place: person ? `${person.name} place${where ? `, ${where}` : ''}` : where }}
+        onCancel={() => setShoot(false)} submitLabel="Book shoot"
+        onSubmit={async (v) => { await create('shoots', { ...v, listing_id: info.listing?.id || null }); say('Shoot booked. It shows on the Listings page schedule.'); setShoot(false); }} />
+    </Modal>
+  );
   return (
     <Modal title={info.listing?.name || `${person?.name || 'Cattle'}`} onClose={onClose}>
       <div className="cm-body">
       <p className="muted small">Now at <strong>{STEPS[info.idx].label}</strong>{info.lead ? ` · lead from ${info.lead.source || 'the website'} ${ago(info.lead.created_at)}` : ''}</p>
       {info.lead && (info.lead.wants || info.lead.head) && <p className="small">{[info.lead.head ? `${info.lead.head} head` : '', info.lead.weight ? `~${info.lead.weight}` : '', info.lead.town, info.lead.wants].filter(Boolean).join(' · ')}</p>}
       {person?.phone && <div className="btn-row"><a className="btn btn-primary btn-sm" href={telHref(person.phone)}>Call {person.name.split(' ')[0]}</a><a className="btn btn-ghost btn-sm" href={smsHref(person.phone)}>Text</a></div>}
+      {info.idx >= 2 && info.idx <= 4 && (booked
+        ? <p className="small">📷 Photo shoot booked{booked.shoot_date ? ` for ${shortDate(booked.shoot_date)}` : ''}{booked.who ? ` with ${booked.who}` : ''}.</p>
+        : <div><Btn small kind="ghost" onClick={() => setShoot(true)}>Book the photo shoot</Btn></div>)}
       {info.listing && <div className="btn-row"><Btn small kind="ghost" onClick={() => setPanel(true)}>Open the listing</Btn><Btn small kind="ghost" onClick={() => setMap(true)}>See activity map</Btn></div>}
       <div className="field"><span className="field-l">Move to</span>
         <select className="sel" value={info.idx} onChange={(e) => onMove(Number(e.target.value))}>
