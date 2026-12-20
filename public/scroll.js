@@ -44,7 +44,7 @@
     });
   });
   // Photos fade in (they also drift; see depth below).
-  var depth = Array.prototype.slice.call(document.querySelectorAll('.about-photo, .fee-photo'));
+  var depth = Array.prototype.slice.call(document.querySelectorAll('.about-fig, .fee-photo'));
   depth.forEach(function (el) { el.setAttribute('data-rv', 'fade'); items.push(el); });
 
   var seen = new IntersectionObserver(function (entries) {
