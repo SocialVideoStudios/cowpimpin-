@@ -243,6 +243,7 @@ function Shell({ user, onSignOut }) {
             <Brand />
             <button type="button" className="menu-btn" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>{menu ? 'Close' : 'Menu'}</button>
           </div>
+          <a className="to-site" href="/"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>Back to website</a>
           <button type="button" className="quick" disabled={hy.busy} onClick={() => { setMenu(false); syncHy(true); }}>{hy.busy ? 'Syncing…' : '↻ Sync HerdYard listings'}</button>
           <nav className="nav" aria-label="Admin">
             {NAV.map((g) => (

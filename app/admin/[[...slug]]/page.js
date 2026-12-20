@@ -1,8 +1,4 @@
-import AdminApp from '@/components/admin/AdminApp';
-import '../admin.css';
-
-export const dynamic = 'force-dynamic';
-
+// Every /admin address is drawn by the manager in ../layout.js, which reads the address itself.
 export default function AdminPage() {
-  return <AdminApp />;
+  return null;
 }
