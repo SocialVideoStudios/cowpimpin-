@@ -1,7 +1,7 @@
 import { query } from '@/lib/db';
 import { adminRoute, json, fail, body } from '@/lib/api';
 import { tableSpec, clean } from '@/lib/tables';
-import { touchBuyer } from '@/lib/touch';
+import { touchBuyer, syncDealReferral } from '@/lib/touch';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,5 +21,6 @@ export const POST = adminRoute(async (req, { params }) => {
   const ph = cols.map((c, i) => (spec.cols[c].startsWith('json') ? `$${i + 1}::jsonb` : `$${i + 1}`));
   const r = await query(`INSERT INTO ${params.table} (${cols.join(', ')}) VALUES (${ph.join(', ')}) RETURNING *`, vals);
   await touchBuyer(params.table, r.rows[0]);
+  await syncDealReferral(params.table, r.rows[0]).catch(() => {});
   return json({ row: r.rows[0] }, 201);
 });

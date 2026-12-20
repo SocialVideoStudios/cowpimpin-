@@ -13,15 +13,18 @@ function since(period) {
 const day = (v) => (v ? String(v).slice(0, 10) : '');
 
 export default function Money() {
-  const initial = typeof window !== 'undefined' ? new URLSearchParams(location.search).get('tab') : null;
-  const [tab, setTab] = useState(initial === 'payouts' ? 'payouts' : 'sales');
-  const { data } = useAdmin();
-  const toPay = data.deals.filter((d) => d.stage === 'Paid' && hasReferrer(d.referrer) && !d.referral_paid).length;
+  const { data, go } = useAdmin();
+  const toPay = data.referrals.filter((r) => r.status === 'To pay').length;
   return (
     <>
-      <PageHead title="Money" sub="Sales, cattle purchases, marketing spend and finder's fees." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'sales', label: 'Sales & spend' }, { id: 'payouts', label: 'Referral payouts', count: toPay ? `${toPay} to pay` : '' }]} />
-      {tab === 'sales' ? <Sales /> : <Payouts />}
+      <PageHead title="Money" sub="Sales, what Clay made, cattle purchases and marketing spend." />
+      {toPay > 0 && (
+        <div className="alert">
+          <span><strong>{toPay} finder's fee{toPay === 1 ? '' : 's'} to pay.</strong> Referrals and payouts have their own page now.</span>
+          <button type="button" className="linkbtn" onClick={() => go('/admin/referrals')}>Open Referrals</button>
+        </div>
+      )}
+      <Sales />
     </>
   );
 }

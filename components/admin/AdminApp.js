@@ -11,6 +11,7 @@ import BuyerProfile from './screens/BuyerProfile';
 import Sellers from './screens/Sellers';
 import Deals from './screens/Deals';
 import Money from './screens/Money';
+import Referrals from './screens/Referrals';
 import Tools from './screens/Tools';
 import Settings from './screens/Settings';
 
@@ -21,6 +22,7 @@ const ICON = {
   sellers: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
   deals: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18',
   money: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
+  referrals: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M22 11h-6',
   tools: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
 };
@@ -105,7 +107,7 @@ function Gate({ mode, onDone }) {
 const NAV = [
   { group: 'Inventory', items: [{ id: 'dashboard', label: 'Dashboard', href: '/admin' }, { id: 'listings', label: 'Listings' }] },
   { group: 'People', items: [{ id: 'buyers', label: 'Buyers' }, { id: 'sellers', label: 'Sellers' }] },
-  { group: 'Business', items: [{ id: 'deals', label: 'Deals' }, { id: 'money', label: 'Money' }] },
+  { group: 'Business', items: [{ id: 'deals', label: 'Deals' }, { id: 'referrals', label: 'Referrals' }, { id: 'money', label: 'Money' }] },
   { group: 'Admin', items: [{ id: 'tools', label: 'Tools' }, { id: 'settings', label: 'Settings' }] },
 ];
 
@@ -176,7 +178,12 @@ function Shell({ user, onSignOut }) {
   const value = useMemo(() => {
     const handle = (e) => { if (e.status === 401) onSignOut(); throw e; };
     // The server updates a buyer's "last talked to" on calls, notes, sends and deals; pick that up.
-    const touched = (table, row) => { if (row?.buyer_id && ['tasks', 'buyer_notes', 'sends', 'deals', 'leads'].includes(table)) { reload('buyers').catch(() => {}); if (table === 'deals') reload('leads').catch(() => {}); } };
+    const touched = (table, row) => {
+      if (row?.buyer_id && ['tasks', 'buyer_notes', 'sends', 'deals', 'leads'].includes(table)) { reload('buyers').catch(() => {}); if (table === 'deals') reload('leads').catch(() => {}); }
+      // Deals and referral payouts update each other on the server.
+      if (table === 'deals') { reload('referrals').catch(() => {}); reload('referrers').catch(() => {}); }
+      if (table === 'referrals') reload('deals').catch(() => {});
+    };
     const upsertLocal = (table, row) => setData((p) => {
       const list = p[table] || [];
       const i = list.findIndex((x) => x.id === row.id);
@@ -196,8 +203,9 @@ function Shell({ user, onSignOut }) {
     listings: data.listings.filter((l) => l.status !== 'Sold').length || '', // what's for sale
     buyers: (data.tasks.filter((t) => !t.done).length + data.leads.filter((l) => l.status === 'New').length) || '',
     sellers: data.submissions.filter((s) => s.status === 'New').length || '',
+    referrals: data.referrals.filter((r) => r.status === 'To pay').length || '',
   };
-  const badge = { listings: counts.listings, buyers: counts.buyers ? `${counts.buyers} to call` : '', sellers: counts.sellers ? `${counts.sellers} new` : '' };
+  const badge = { listings: counts.listings, buyers: counts.buyers ? `${counts.buyers} to call` : '', sellers: counts.sellers ? `${counts.sellers} new` : '', referrals: counts.referrals ? `${counts.referrals} to pay` : '' };
 
   async function signOut() {
     await api('/api/auth', { method: 'POST', body: { action: 'logout' } }).catch(() => {});
@@ -211,6 +219,7 @@ function Shell({ user, onSignOut }) {
   else if (section === 'buyers') screen = <Buyers />;
   else if (section === 'sellers') screen = <Sellers />;
   else if (section === 'deals') screen = <Deals />;
+  else if (section === 'referrals') screen = <Referrals />;
   else if (section === 'money') screen = <Money />;
   else if (section === 'tools') screen = <Tools />;
   else if (section === 'settings') screen = <Settings onSignOut={signOut} />;

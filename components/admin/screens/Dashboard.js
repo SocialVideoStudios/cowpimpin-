@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useAdmin, monthStart, byId, listingOrder, leadMatches } from '../store';
 import { needsHySold } from './Deals';
 import ListingPanel, { listingSale } from '../listing-panel';
+import AddBuyer from '../add-buyer';
 import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago } from '../ui';
 import { StatusPicker, copyListingLink, HY_MANAGE } from '../shared';
 import { LEAD_FIELDS } from '../forms';
@@ -13,6 +14,7 @@ export default function Dashboard() {
   const [filter, setFilter] = useState('For sale');
   const [logLead, setLogLead] = useState(false);
   const [open, setOpen] = useState(null);
+  const [addBuyer, setAddBuyer] = useState(false);
 
   const L = [...data.listings].sort(listingOrder);
   const ms = monthStart();
@@ -47,7 +49,7 @@ export default function Dashboard() {
       <PageHead title={`Mornin', ${first}`} sub="Here's what's on the books today."
         actions={<>
           <input type="search" className="search" placeholder="Search listings…" aria-label="Search listings" value={q} onChange={(e) => setQ(e.target.value)} />
-          <Btn onClick={() => setLogLead(true)}>+ Log a lead</Btn>
+          <Btn kind="ghost" onClick={() => setAddBuyer(true)}>+ Add a buyer</Btn><Btn onClick={() => setLogLead(true)}>+ Log a lead</Btn>
         </>} />
 
       <section className="stats4" aria-label="At a glance">
@@ -139,6 +141,7 @@ export default function Dashboard() {
         </Modal>
       )}
       {open && <ListingPanel listing={open} onClose={() => setOpen(null)} />}
+      {addBuyer && <AddBuyer onClose={() => setAddBuyer(false)} />}
     </>
   );
 }

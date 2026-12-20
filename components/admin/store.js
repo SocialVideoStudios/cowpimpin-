@@ -6,7 +6,7 @@ export const useAdmin = () => useContext(Ctx);
 
 export const TABLE_NAMES = [
   'listings', 'buyers', 'buyer_notes', 'leads', 'tasks', 'sellers', 'submissions',
-  'purchases', 'deals', 'loads', 'spend', 'shoots', 'market_prices', 'sends',
+  'purchases', 'deals', 'loads', 'spend', 'shoots', 'market_prices', 'sends', 'referrers', 'referrals',
 ];
 
 export async function api(path, { method = 'GET', body } = {}) {
@@ -101,6 +101,9 @@ export function leadMatches(lead, listings) {
   const asBuyer = { status: 'Active', categories: lead.categories || '', looking_for: lead.categories ? '' : lead.wants || '', head_min: lead.head ? Math.round(lead.head * 0.75) : null, head_max: lead.head ? Math.round(lead.head * 1.25) : null };
   return listings.filter((l) => l.status === 'Available' && matchLevel(l, asBuyer));
 }
+
+// A referral's payout: head sold × rate (Clay pays $50 a head).
+export const referralPayout = (r) => (Number(r.head) || 0) * (Number(r.rate) || FINDERS_FEE);
 
 export function byId(rows) {
   const m = new Map();

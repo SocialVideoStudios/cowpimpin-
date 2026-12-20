@@ -102,7 +102,7 @@ function DealEditor({ deal, onClose, onScheduleLoad }) {
     onClose();
   }
   const hyLeft = deal ? needsHySold({ ...deal, stage }, listingsById) : null;
-  const fields = dealFields(data.listings, data.buyers);
+  const fields = dealFields(data.listings, data.buyers, data.referrers);
   return (
     <Modal title={deal ? deal.title : 'Start a deal'} onClose={onClose} wide>
       <div className="deal-sum">

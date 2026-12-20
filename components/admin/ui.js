@@ -294,7 +294,8 @@ export function Field({ f, value, onChange }) {
   } else {
     const type = { number: 'text', money: 'text', date: 'date', email: 'email', tel: 'tel', password: 'password' }[f.type] || 'text';
     const mode = f.type === 'number' || f.type === 'money' ? 'decimal' : undefined;
-    control = <input type={type} inputMode={mode} autoComplete={f.type === 'password' ? 'new-password' : 'off'} {...common} />;
+    control = <input type={type} inputMode={mode} autoComplete={f.type === 'password' ? 'new-password' : 'off'} list={f.suggest ? `${id}-list` : undefined} {...common} />;
+    if (f.suggest) control = <>{control}<datalist id={`${id}-list`}>{f.suggest.map((x) => <option key={x} value={x} />)}</datalist></>;
   }
   return (
     <label className={cls} htmlFor={id}>

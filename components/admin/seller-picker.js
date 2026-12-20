@@ -68,7 +68,7 @@ export default function SellerPicker({ value, onChange }) {
               {r.sub && <span className="muted small block">{r.kind === 'form' ? `${r.sub} · picking adds them as a seller` : r.sub}</span>}
             </button></li>
           ))}
-          {!results.length && <li className="bp-none muted small">No seller matches “{q}”.</li>}
+          {!results.length && <li className="bp-none muted small">{q.trim() ? `No seller matches “${q.trim()}”.` : 'No sellers yet. Add one below.'}</li>}
           <li><button type="button" className="bp-new" onMouseDown={(e) => e.preventDefault()} onClick={() => setAdding({ name: q.trim(), phone: '' })}>+ Add {q.trim() ? `“${q.trim()}”` : 'someone'} as a new seller</button></li>
         </ul>
       )}

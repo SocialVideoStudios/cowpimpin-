@@ -114,7 +114,7 @@ export const SELLER_FIELDS = [
   { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 },
 ];
 
-export const dealFields = (listings, buyers) => [
+export const dealFields = (listings, buyers, referrers = []) => [
   { k: 'title', label: 'Deal name', req: true, placeholder: 'Baldy pairs to [buyer]' },
   { k: 'listing_id', label: 'Listing', type: 'select', options: listings.map((l) => ({ value: l.id, label: `${l.name} · ${l.head ?? '?'} hd` })), half: true },
   { k: 'buyer_id', label: 'Buyer', type: 'custom', render: (value, onChange) => <BuyerPicker value={value} onChange={onChange} />, half: true },
@@ -128,7 +128,7 @@ export const dealFields = (listings, buyers) => [
   { k: 'deposit_due', label: 'Deposit due', type: 'date', half: true, when: (v) => !v.deposit_paid },
   { k: 'deposit_paid', label: 'Deposit received', type: 'check', half: true },
   { k: 'commission', label: "Clay's commission ($)", type: 'money', half: true },
-  { k: 'referrer', label: 'Referred by', half: true, placeholder: 'Name, or None', hint: '$50 a head finder’s fee.' },
+  { k: 'referrer', label: 'Referred by', half: true, placeholder: 'Name, or None', hint: '$50 a head finder’s fee. Shows up on the Referrals page.', suggest: referrers.map((r) => r.name) },
   { k: 'closed_on', label: 'Closed on', type: 'date', half: true },
   { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 },
 ];

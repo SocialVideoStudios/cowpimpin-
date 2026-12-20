@@ -4,6 +4,8 @@ import { useAdmin, matchLevel, findDuplicate, lastTalk, buyerRank, leadMatches }
 import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, shortDate, telHref, smsHref, downloadCsv, today, money } from '../ui';
 import { LEAD_FIELDS, BUYER_QUICK_FIELDS, TASK_FIELDS } from '../forms';
 import ListingPanel from '../listing-panel';
+import AddBuyer from '../add-buyer';
+import BuyerPicker from '../buyer-picker';
 import { HY_MANAGE } from '../shared';
 
 const KIND_BADGE = { Match: 'rust', 'Wants a price': 'amber', 'New lead': 'blue', 'Follow-up': 'gray', Seller: 'purple' };
@@ -12,16 +14,18 @@ export default function Buyers() {
   const { data } = useAdmin();
   const initial = typeof window !== 'undefined' ? new URLSearchParams(location.search).get('tab') : null;
   const [tab, setTab] = useState(initial || 'call');
+  const [addingBuyer, setAddingBuyer] = useState(false);
   const openTasks = data.tasks.filter((t) => !t.done).length + data.leads.filter((l) => l.status === 'New').length;
   const newLeads = data.leads.filter((l) => l.status === 'New').length;
   return (
     <>
-      <PageHead title="Buyers" sub="Everyone Clay needs to talk to, and what they are after." />
+      <PageHead title="Buyers" sub="Everyone Clay needs to talk to, and what they are after." actions={<Btn onClick={() => setAddingBuyer(true)}>+ Add a buyer</Btn>} />
       <Tabs value={tab} onChange={setTab} tabs={[
         { id: 'call', label: 'To call', count: openTasks || '' },
         { id: 'leads', label: 'Leads', count: newLeads ? `${newLeads} new` : '' },
         { id: 'wish', label: 'Wish lists & matches' },
       ]} />
+      {addingBuyer && <AddBuyer onClose={() => setAddingBuyer(false)} />}
       {tab === 'call' && <ToCall />}
       {tab === 'leads' && <Leads />}
       {tab === 'wish' && <WishLists />}
@@ -66,8 +70,15 @@ function ToCall() {
       ) : <Card><Empty title="Nobody to call right now.">New website leads, logged leads and buyer matches land here.</Empty></Card>}
       {adding && (
         <Modal title="Add someone to call" onClose={() => setAdding(false)}>
-          <RecordForm fields={TASK_FIELDS} onCancel={() => setAdding(false)} submitLabel="Add to list"
-            onSubmit={async (v) => { await create('tasks', v); say('Added to the call list.'); setAdding(false); }} />
+          <RecordForm fields={[
+              { k: 'buyer_id', label: 'Who to call', req: true, type: 'custom', render: (value, onChange) => <BuyerPicker value={value} onChange={onChange} autoFocus />, hint: 'Pick a buyer or lead, or add someone new.' },
+              ...TASK_FIELDS.filter((f) => !['person', 'phone'].includes(f.k)),
+            ]} initial={{ kind: 'Follow-up' }} onCancel={() => setAdding(false)} submitLabel="Add to list"
+            onSubmit={async (v) => {
+              const b = data.buyers.find((x) => String(x.id) === String(v.buyer_id));
+              await create('tasks', { ...v, buyer_id: b?.id || null, person: b?.name || 'Buyer', phone: b?.phone || null });
+              say(`${b?.name || 'They'} added to the call list.`); setAdding(false);
+            }} />
         </Modal>
       )}
     </>
@@ -103,7 +114,7 @@ function Leads() {
           empty={<Empty title="No leads yet.">Website inquiries arrive here automatically. Log Messenger, call and text leads with the button above.</Empty>}
           cols={[
             { key: 'name', label: 'Buyer', w: '20%', render: (l) => <TwoLine main={l.name} sub={l.phone || l.email} /> },
-            { key: 'wants', label: 'Wants', w: '26%', render: (l) => { const m = l.buyer_id ? [] : leadMatches(l, data.listings); return <>{l.wants || '—'}{m.length > 0 && <span className="match-hint">Matches: {m.map((x) => x.name).join(', ')}</span>}</>; } },
+            { key: 'wants', label: 'Wants', w: '26%', render: (l) => { const m = l.status === 'New' ? leadMatches(l, data.listings) : []; return <>{l.wants || '—'}{m.length > 0 && <span className="match-hint">Matches: {m.map((x) => x.name).join(', ')}</span>}</>; } },
             { key: 'source', label: 'Source', w: '13%', render: (l) => <Badge kind="blue">{l.source}</Badge> },
             { key: 'referrer', label: 'Referred by', w: '13%' },
             { key: 'status', label: 'Status', w: '11%', render: (l) => <Badge kind={l.status === 'New' ? 'rust' : l.status === 'Won' ? 'green' : 'gray'}>{l.status}</Badge> },
@@ -183,15 +194,7 @@ function WishLists() {
           ]} />
       </Card>
       {adding && (
-        <Modal title="Add a buyer" onClose={() => setAdding(false)}>
-          <p className="muted small">Just the basics. Add the rest on their page whenever you have it.</p>
-          <RecordForm fields={BUYER_QUICK_FIELDS} initial={{ status: 'Active' }} onCancel={() => setAdding(false)} submitLabel="Add buyer"
-            onSubmit={async (v) => {
-              const dup = findDuplicate(data.buyers, v);
-              if (dup && confirm(`${dup.name} is already on file${dup.phone ? ` (${dup.phone})` : ''}. Open their page instead?`)) { setAdding(false); go(`/admin/buyers/${dup.id}`); return; }
-              const b = await create('buyers', { referrer: 'None', pays: 'New', status: 'Active', ...v }); say('Buyer added.'); setAdding(false); go(`/admin/buyers/${b.id}`);
-            }} />
-        </Modal>
+        <AddBuyer onClose={() => setAdding(false)} />
       )}
       {panel && <ListingPanel listing={panel} onClose={() => setPanel(null)} />}
     </>

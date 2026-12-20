@@ -1,7 +1,7 @@
 import { query } from '@/lib/db';
 import { adminRoute, json, fail, body } from '@/lib/api';
 import { tableSpec, clean } from '@/lib/tables';
-import { touchBuyer } from '@/lib/touch';
+import { touchBuyer, syncDealReferral } from '@/lib/touch';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +19,7 @@ export const PATCH = adminRoute(async (req, { params }) => {
   );
   if (!r.rows.length) return fail('That record no longer exists.', 404);
   await touchBuyer(params.table, r.rows[0]);
+  await syncDealReferral(params.table, r.rows[0]).catch(() => {});
   return json({ row: r.rows[0] });
 });
 

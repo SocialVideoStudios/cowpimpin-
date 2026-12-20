@@ -42,7 +42,7 @@ export default function Sellers() {
 
       {subs.length > 0 && (
         <Card title="From the seller form" right={<Badge kind="rust">{subs.length} new</Badge>}>
-          <p className="muted small">People who filled out the seller form on the website. Call them, then add them as a seller or pass.</p>
+          <p className="muted small">People who filled out the seller form on the website. They're already in your sellers list. Call them, then mark it done.</p>
           <ul className="list flush">
             {subs.map((x) => (
               <li key={x.id} className="list-item">
@@ -51,7 +51,7 @@ export default function Sellers() {
                 {x.notes && <span className="muted small">{x.notes}</span>}
                 <div className="li-acts">
                   {x.phone && <a className="btn btn-primary btn-sm" href={telHref(x.phone)}>Call {x.name.split(' ')[0]}</a>}
-                  <Btn small kind="ghost" onClick={() => addSeller(x)}>{sellerFor(x) ? 'Already a seller: mark done' : 'Add as seller'}</Btn>
+                  {sellerFor(x) ? <Btn small kind="ghost" onClick={async () => { await update('submissions', x.id, { status: 'Seller added' }); say('Done.'); }}>Called: mark done</Btn> : <Btn small kind="ghost" onClick={() => addSeller(x)}>Add as seller</Btn>}
                   <a className="btn btn-ghost btn-sm" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">List in HerdYard ↗</a>
                   <button type="button" className="linkbtn muted-link" onClick={async () => { await update('submissions', x.id, { status: 'Passed' }); say('Passed.'); }}>Pass</button>
                 </div>
