@@ -18,10 +18,10 @@ export function listingSale(l, data) {
   return d || null;
 }
 
-export default function ListingPanel({ listing, onClose }) {
+export default function ListingPanel({ listing, onClose, startView = 'main' }) {
   const { data, update, say } = useAdmin();
   const l = data.listings.find((x) => x.id === listing.id) || listing;
-  const [view, setView] = useState('main'); // main | sell | send | hold
+  const [view, setView] = useState(startView); // main | sell | send | hold
   const [notes, setNotes] = useState(l.notes || '');
   const buyers = byId(data.buyers);
   const sale = listingSale(l, data);
@@ -425,7 +425,7 @@ function PeopleBox({ l, sale, buyers, onRecord }) {
   const seller = data.sellers.find((x) => x.id === l.seller_id)
     || data.sellers.find((x) => data.purchases.some((p) => p.listing_id === l.id && p.seller_id === x.id));
   const buyer = sale ? buyers.get(sale.buyer_id) : null;
-  const refs = data.referrals.filter((r) => r.listing_id === l.id || (sale && r.deal_id === sale.id));
+  const refs = data.referrals.filter((r) => r.listing_id === l.id || (sale && r.deal_id === sale.id) || (seller && r.seller_id === seller.id && !r.listing_id && r.status !== 'Paid'));
   const total = sale ? dealTotal(sale) : 0;
 
   async function setSeller(id) {
@@ -482,7 +482,7 @@ function PeopleBox({ l, sale, buyers, onRecord }) {
           </div>
         ) : refs.length ? (
           <span className="who-v">{refs.map((r, i) => { const p = data.referrers.find((x) => x.id === r.referrer_id); return (
-            <span key={r.id}>{i ? ', ' : ''}<strong>{p?.name || 'Referrer'}</strong><span className="muted"> · {money(referralPayout(r))} {r.status === 'Paid' ? 'paid' : r.status === 'To pay' ? 'to pay' : 'when the sale is paid'}</span></span>
+            <span key={r.id}>{i ? ', ' : ''}<strong>{p?.name || 'Referrer'}</strong><span className="muted"> · {r.seller_id ? 'sent the seller' : 'sent the buyer'} · {money(referralPayout({ ...r, head: r.head || l.head }))} {r.status === 'Paid' ? 'paid' : r.status === 'To pay' ? 'to pay' : 'when the sale is paid'}</span></span>
           ); })}</span>
         ) : <span className="who-v muted">Nobody (no finder's fee)</span>}
         {editing !== 'referrer' && (refs.length

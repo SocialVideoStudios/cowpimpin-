@@ -17,14 +17,7 @@ export default function Sellers() {
   const boughtMonth = P.filter((p) => p.bought_on && String(p.bought_on).slice(0, 10) >= ms);
   const nextDue = owed.map((p) => p.due_on).filter(Boolean).sort()[0];
   const listings = byId(data.listings);
-  const subs = data.submissions.filter((x) => x.status === 'New');
-  const sellerFor = (x) => data.sellers.find((p) => (x.phone && String(p.phone || '').replace(/\D/g, '').slice(-10) === String(x.phone).replace(/\D/g, '').slice(-10)) || p.name.trim().toLowerCase() === String(x.name || '').trim().toLowerCase());
-  async function addSeller(x) {
-    let sl = sellerFor(x);
-    if (!sl) sl = await create('sellers', { name: x.name, phone: x.phone, email: x.email, town: x.location, notes: [x.head ? `${x.head} ${x.kind || 'head'}` : x.kind, x.weight ? `~${x.weight}` : '', x.notes].filter(Boolean).join(', ') });
-    await update('submissions', x.id, { status: 'Seller added' });
-    say(`${sl.name} is in your sellers. List the cattle in HerdYard when you're ready.`);
-  }
+  const newSellerLeads = data.leads.filter((l) => l.kind === 'Seller' && l.status === 'New').length;
 
   async function copyLink() {
     const ok = await copyText(`${location.origin}/sell`);
@@ -33,32 +26,15 @@ export default function Sellers() {
 
   return (
     <>
-      <PageHead title="Sellers" sub="Who Clay buys from, what he paid, and whether they have been paid."
+      <PageHead title="Sellers" sub="Clay's sellers: whose cattle he's selling, what came in, and who's been paid."
         actions={<>
           <Btn kind="ghost" onClick={copyLink}>Copy seller form link</Btn>
           <Btn kind="ghost" onClick={() => setSellerEdit({})}>+ Add a seller</Btn>
           <Btn onClick={() => setPurchaseEdit({})}>+ Record a purchase</Btn>
         </>} />
 
-      {subs.length > 0 && (
-        <Card title="From the seller form" right={<Badge kind="rust">{subs.length} new</Badge>}>
-          <p className="muted small">People who filled out the seller form on the website. They're already in your sellers list. Call them, then mark it done.</p>
-          <ul className="list flush">
-            {subs.map((x) => (
-              <li key={x.id} className="list-item">
-                <div className="li-top"><strong>{x.name}</strong><span className="muted small">{ago(x.created_at)}</span></div>
-                <span className="small">{[x.head ? `${x.head} head` : '', x.kind, x.weight ? `about ${x.weight}` : '', x.location].filter(Boolean).join(' · ') || 'Cattle'}</span>
-                {x.notes && <span className="muted small">{x.notes}</span>}
-                <div className="li-acts">
-                  {x.phone && <a className="btn btn-primary btn-sm" href={telHref(x.phone)}>Call {x.name.split(' ')[0]}</a>}
-                  {sellerFor(x) ? <Btn small kind="ghost" onClick={async () => { await update('submissions', x.id, { status: 'Seller added' }); say('Done.'); }}>Called: mark done</Btn> : <Btn small kind="ghost" onClick={() => addSeller(x)}>Add as seller</Btn>}
-                  <a className="btn btn-ghost btn-sm" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">List in HerdYard ↗</a>
-                  <button type="button" className="linkbtn muted-link" onClick={async () => { await update('submissions', x.id, { status: 'Passed' }); say('Passed.'); }}>Pass</button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
+      {newSellerLeads > 0 && (
+        <p className="note">{newSellerLeads} new seller lead{newSellerLeads > 1 ? 's' : ''} from the website. <a href="/admin/leads">Call them on Leads</a>, then make them a seller.</p>
       )}
 
       <section className="stats3">

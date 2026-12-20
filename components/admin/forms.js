@@ -86,15 +86,17 @@ const QUICK = ['name', 'phone', 'town', 'categories', 'head_min', 'head_max', 'b
 export const BUYER_QUICK_FIELDS = QUICK.map((k) => BUYER_FIELDS.find((f) => f.k === k));
 
 export const LEAD_FIELDS = [
-  { k: 'name', label: 'Buyer name', req: true },
+  { k: 'kind', label: 'They want to', type: 'seg', options: [{ value: 'Buyer', label: 'Buy cattle' }, { value: 'Seller', label: 'Sell cattle' }], req: true },
+  { k: 'name', label: 'Name', req: true },
   { k: 'phone', label: 'Phone', type: 'tel', half: true },
   { k: 'email', label: 'Email', type: 'email', half: true },
   { k: 'source', label: 'Where they found Clay', type: 'select', options: SOURCES, req: true, half: true },
-  { k: 'referrer', label: 'Referred by', req: true, half: true, placeholder: 'Name, or None', hint: 'Needed to pay the $50/head finder’s fee.' },
-  { k: 'categories', label: 'Kinds of cattle', type: 'chips', options: CATEGORIES, hint: 'So new listings get matched to them.' },
+  { k: 'referrer', label: 'Referred by', req: true, half: true, placeholder: 'Name, or None', hint: 'Whoever sent them gets the $50/head finder’s fee.' },
+  { k: 'categories', label: 'Kinds of cattle', type: 'chips', options: CATEGORIES, hint: 'So new listings get matched to them.', when: (v) => v.kind !== 'Seller' },
   { k: 'head', label: 'How many head', type: 'number', half: true },
+  { k: 'weight', label: 'Average weight', half: true, placeholder: '550 lb', when: (v) => v.kind === 'Seller' },
   { k: 'town', label: 'Where they are', half: true, placeholder: 'Town, TX' },
-  { k: 'wants', label: 'Anything else', type: 'textarea', rows: 2 },
+  { k: 'wants', label: 'Notes', type: 'textarea', rows: 2, placeholder: 'What they want, or what they have' },
 ];
 
 export const TASK_FIELDS = [

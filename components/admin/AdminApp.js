@@ -9,6 +9,8 @@ import Listings from './screens/Listings';
 import Buyers from './screens/Buyers';
 import BuyerProfile from './screens/BuyerProfile';
 import Sellers from './screens/Sellers';
+import Leads from './screens/Leads';
+import Pipeline from './screens/Pipeline';
 import Deals from './screens/Deals';
 import Money from './screens/Money';
 import Referrals from './screens/Referrals';
@@ -17,7 +19,9 @@ import Settings from './screens/Settings';
 
 const ICON = {
   dashboard: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  pipeline: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v6h-4z',
   listings: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
+  leads: 'M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z',
   buyers: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6',
   sellers: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
   deals: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18',
@@ -105,8 +109,8 @@ function Gate({ mode, onDone }) {
 }
 
 const NAV = [
-  { group: 'Inventory', items: [{ id: 'dashboard', label: 'Dashboard', href: '/admin' }, { id: 'listings', label: 'Listings' }] },
-  { group: 'People', items: [{ id: 'buyers', label: 'Buyers' }, { id: 'sellers', label: 'Sellers' }] },
+  { group: 'Work', items: [{ id: 'dashboard', label: 'Dashboard', href: '/admin' }, { id: 'pipeline', label: 'Pipeline' }, { id: 'listings', label: 'Listings' }] },
+  { group: 'People', items: [{ id: 'leads', label: 'Leads' }, { id: 'buyers', label: 'Buyers' }, { id: 'sellers', label: 'Sellers' }] },
   { group: 'Business', items: [{ id: 'deals', label: 'Deals' }, { id: 'referrals', label: 'Referrals' }, { id: 'money', label: 'Money' }] },
   { group: 'Admin', items: [{ id: 'tools', label: 'Tools' }, { id: 'settings', label: 'Settings' }] },
 ];
@@ -158,6 +162,7 @@ function Shell({ user, onSignOut }) {
       const r = await api('/api/herdyard/sync', { method: 'POST', body: { force } });
       setHy({ busy: false, last: r.last, total: r.total, error: '' });
       if (!r.skipped) { await reload('listings'); if (r.calls) await reload('tasks'); }
+      await reload('pipeline').catch(() => {});
       const callsMsg = r.calls ? ` ${r.calls} matching buyer${r.calls === 1 ? '' : 's'} added to the call list.` : '';
       if (!r.skipped && r.added) say(`${r.added} new listing${r.added === 1 ? '' : 's'} from HerdYard.${callsMsg}`);
       else if (force) say('Synced with HerdYard. Everything is up to date.');
@@ -180,9 +185,12 @@ function Shell({ user, onSignOut }) {
     // The server updates a buyer's "last talked to" on calls, notes, sends and deals; pick that up.
     const touched = (table, row) => {
       if (row?.buyer_id && ['tasks', 'buyer_notes', 'sends', 'deals', 'leads'].includes(table)) { reload('buyers').catch(() => {}); if (table === 'deals') reload('leads').catch(() => {}); }
+      if (table === 'leads' && (row?.buyer_id || row?.seller_id)) reload('referrals').catch(() => {});
       // Deals and referral payouts update each other on the server.
       if (table === 'deals') { reload('referrals').catch(() => {}); reload('referrers').catch(() => {}); }
       if (table === 'referrals') reload('deals').catch(() => {});
+      // The server gives every seller lead and listing a pipeline card.
+      if (['leads', 'listings', 'pipeline'].includes(table)) reload('pipeline').catch(() => {});
     };
     const upsertLocal = (table, row) => setData((p) => {
       const list = p[table] || [];
@@ -201,11 +209,11 @@ function Shell({ user, onSignOut }) {
 
   const counts = {
     listings: data.listings.filter((l) => l.status !== 'Sold').length || '', // what's for sale
-    buyers: (data.tasks.filter((t) => !t.done).length + data.leads.filter((l) => l.status === 'New').length) || '',
-    sellers: data.submissions.filter((s) => s.status === 'New').length || '',
+    leads: data.leads.filter((l) => l.status === 'New').length || '',
+    buyers: data.tasks.filter((t) => !t.done).length || '',
     referrals: data.referrals.filter((r) => r.status === 'To pay').length || '',
   };
-  const badge = { listings: counts.listings, buyers: counts.buyers ? `${counts.buyers} to call` : '', sellers: counts.sellers ? `${counts.sellers} new` : '', referrals: counts.referrals ? `${counts.referrals} to pay` : '' };
+  const badge = { listings: counts.listings, leads: counts.leads ? `${counts.leads} new` : '', buyers: counts.buyers ? `${counts.buyers} to call` : '', referrals: counts.referrals ? `${counts.referrals} to pay` : '' };
 
   async function signOut() {
     await api('/api/auth', { method: 'POST', body: { action: 'logout' } }).catch(() => {});
@@ -218,6 +226,8 @@ function Shell({ user, onSignOut }) {
   else if (section === 'buyers' && subId) screen = <BuyerProfile id={subId} />;
   else if (section === 'buyers') screen = <Buyers />;
   else if (section === 'sellers') screen = <Sellers />;
+  else if (section === 'leads') screen = <Leads />;
+  else if (section === 'pipeline') screen = <Pipeline />;
   else if (section === 'deals') screen = <Deals />;
   else if (section === 'referrals') screen = <Referrals />;
   else if (section === 'money') screen = <Money />;

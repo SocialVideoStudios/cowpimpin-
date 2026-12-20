@@ -17,6 +17,15 @@ export default function Referrals() {
   const [show, setShow] = useState('open');
   const referrers = byId(data.referrers);
   const buyers = byId(data.buyers);
+  const sellersById = byId(data.sellers);
+  const leadsById = byId(data.leads);
+  const sentWho = (r) => {
+    if (r.buyer_id && buyers.get(r.buyer_id)) return <TwoLine main={buyers.get(r.buyer_id).name} sub="Buyer" />;
+    if (r.seller_id && sellersById.get(r.seller_id)) return <TwoLine main={sellersById.get(r.seller_id).name} sub="Seller" />;
+    const ld = leadsById.get(r.lead_id);
+    if (ld) return <TwoLine main={ld.name} sub={`${ld.kind || 'Buyer'} lead · not a client yet`} />;
+    return <span className="muted small">Not set</span>;
+  };
   const listings = byId(data.listings);
   const R = data.referrals;
   const toPay = R.filter((r) => r.status === 'To pay');
@@ -33,13 +42,13 @@ export default function Referrals() {
 
   function exportAll() {
     downloadCsv(`cowpimpin-referrals-${today()}.csv`,
-      ['Referrer', 'Referrer phone', 'Buyer', 'Listing', 'Lot', 'Head sold', 'Rate', 'Payout', 'Status', 'Paid on', 'Check #', 'Notes'],
-      R.map((r) => { const p = referrers.get(r.referrer_id); const l = listings.get(r.listing_id); return [p?.name, p?.phone, buyers.get(r.buyer_id)?.name, l?.name, l?.lot, r.head, r.rate, referralPayout(r), r.status, r.paid_on ? String(r.paid_on).slice(0, 10) : '', r.check_no, r.notes]; }));
+      ['Referrer', 'Referrer phone', 'Sent', 'Listing', 'Lot', 'Head sold', 'Rate', 'Payout', 'Status', 'Paid on', 'Check #', 'Notes'],
+      R.map((r) => { const p = referrers.get(r.referrer_id); const l = listings.get(r.listing_id); return [p?.name, p?.phone, buyers.get(r.buyer_id)?.name || sellersById.get(r.seller_id)?.name || leadsById.get(r.lead_id)?.name, l?.name, l?.lot, r.head, r.rate, referralPayout(r), r.status, r.paid_on ? String(r.paid_on).slice(0, 10) : '', r.check_no, r.notes]; }));
   }
 
   return (
     <>
-      <PageHead title="Referrals" sub={`People who send Clay buyers. They get $${FINDERS_FEE} a head once the sale is paid.`}
+      <PageHead title="Referrals" sub={`People who send Clay buyers or sellers. They get $${FINDERS_FEE} a head once the sale is paid.`}
         actions={<>
           <Btn kind="ghost" disabled={!R.length} onClick={exportAll}>Export</Btn>
           <Btn kind="ghost" onClick={() => setRefEdit({})}>+ Add a referrer</Btn>
@@ -59,7 +68,7 @@ export default function Referrals() {
             {R.length ? 'Try another filter.' : 'When someone sends Clay a buyer, record it here. Sales with a "Referred by" name show up on their own.'}</Empty>}
           cols={[
             { key: 'who', label: 'Referrer', w: '19%', render: (r) => { const p = referrers.get(r.referrer_id); return <TwoLine main={p?.name || '—'} sub={p?.phone ? <a href={telHref(p.phone)} onClick={(e) => e.stopPropagation()}>{p.phone}</a> : null} />; } },
-            { key: 'buyer', label: 'Sent', w: '16%', render: (r) => buyers.get(r.buyer_id)?.name || <span className="muted small">Buyer not set</span> },
+            { key: 'buyer', label: 'Sent', w: '16%', render: (r) => sentWho(r) },
             { key: 'listing', label: 'Cattle', w: '23%', render: (r) => { const l = listings.get(r.listing_id); return l ? <TwoLine main={l.name} sub={l.lot ? `Lot ${l.lot}` : null} /> : <span className="muted small">Listing not set</span>; } },
             { key: 'pay', label: 'Payout', w: '16%', render: (r) => <TwoLine main={<strong>{money(referralPayout(r))}</strong>} sub={`${r.head || 0} hd × ${money(r.rate || FINDERS_FEE)}`} /> },
             { key: 'status', label: 'Status', w: '14%', render: (r) => <TwoLine main={<Badge kind={STATUS_KIND[r.status]}>{r.status}</Badge>} sub={r.status === 'Paid' ? [r.paid_on && shortDate(r.paid_on), r.check_no && `#${r.check_no}`].filter(Boolean).join(' · ') : null} /> },

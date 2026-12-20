@@ -1,6 +1,7 @@
 import { query } from '@/lib/db';
 import { json, fail, dbError } from '@/lib/api';
-import { upsertBuyer, upsertSeller, upsertReferrer, openReferral, isNobody } from '@/lib/people';
+import { findBy, upsertReferrer, openReferral, isNobody } from '@/lib/people';
+import { syncPipeline } from '@/lib/pipeline';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,7 @@ const KINDS = {
 };
 
 // Public forms on the website: "Contact Clay" and "Got cattle to sell?".
-// Buyers and referrals become leads; sellers become seller submissions.
+// Every form makes a lead (buyer or seller); referrers go into Referrals with the fee waiting.
 export async function POST(req) {
   try {
     const type = req.headers.get('content-type') || '';
@@ -39,68 +40,66 @@ export async function POST(req) {
 
     const email = cut(b.email, 160);
 
-    // "Send a buyer Clay's way": the sender goes into Referrals, the buyer into Buyers,
-    // and a referral waiting on the sale ties them together for the finder's fee.
+    // Everything from the website is a lead first. Clay calls, then makes them a client
+    // (a buyer or a seller). Anyone who sent them is a referrer with a fee waiting on the sale.
+    async function addLead(l) {
+      const table = l.kind === 'Seller' ? 'sellers' : 'buyers';
+      const known = await findBy(table, l); // already a client? keep them linked
+      const row = (await query(
+        `INSERT INTO leads (kind, name, phone, email, source, referrer, referrer_phone, wants, categories, head, town, weight, from_website, buyer_id, seller_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,true,$13,$14) RETURNING id`,
+        [l.kind, l.name, l.phone || null, l.email || null, l.source || 'Website', isNobody(l.referrer) ? 'None' : l.referrer, l.referrer_phone || null,
+          l.wants || null, l.categories || null, l.head ?? null, l.town || null, l.weight || null,
+          l.kind === 'Buyer' ? known?.id ?? null : null, l.kind === 'Seller' ? known?.id ?? null : null]
+      )).rows[0];
+      if (!isNobody(l.referrer)) {
+        const ref = await upsertReferrer({ name: l.referrer, phone: l.referrer_phone, email: l.referrer_email });
+        await openReferral({ referrerId: ref?.id, leadId: row.id, buyerId: l.kind === 'Buyer' ? known?.id : null, sellerId: l.kind === 'Seller' ? known?.id : null, notes: l.refNote || null });
+      }
+      if (l.kind === 'Seller') await syncPipeline().catch(() => {});
+      return row;
+    }
+    const num = (v) => { const n = parseInt(cut(v, 10), 10); return Number.isFinite(n) && n > 0 ? n : null; };
+
+    // "Send a buyer Clay's way" (finder's fee form): the buyer is the lead, the sender is the referrer.
     if (b.form === 'refer') {
       const buyerName = cut(b.buyer_name, 120);
       if (!buyerName) return fail("Please add the buyer's name.");
-      const buyerPhone = cut(b.buyer_phone, 40);
       const note = cut(b.message, 1500);
-      const ref = await upsertReferrer({ name, phone, email });
-      const buyer = await upsertBuyer({ name: buyerName, phone: buyerPhone, source: 'Referral', referrer: name, wants: note });
-      await query(
-        `INSERT INTO leads (name, phone, email, source, referrer, referrer_phone, wants, from_website, buyer_id) VALUES ($1,$2,$3,'Referral',$4,$5,$6,true,$7)`,
-        [buyerName, buyerPhone, '', name, phone || null, `${note}${note ? ' ' : ''}(Sent by ${[name, phone, email].filter(Boolean).join(', ')})`.trim(), buyer.id]
-      );
-      await openReferral({ referrerId: ref?.id, buyerId: buyer.id, notes: note || null });
+      await addLead({ kind: 'Buyer', name: buyerName, phone: cut(b.buyer_phone, 40), source: 'Referral', referrer: name, referrer_phone: phone, referrer_email: email, wants: note, refNote: note });
       return json({ ok: true });
     }
 
-    // Seller form: the seller goes straight into Sellers; the entry stays as "new" until Clay calls.
+    // Seller form: a seller lead with what they have.
     if (looking === 'Sell cattle' || b.form === 'sell') {
-      const head = parseInt(cut(b.head, 10), 10);
-      const seller = await upsertSeller({ name, phone, email, town: cut(b.location, 120) });
-      await query(
-        `INSERT INTO submissions (name, phone, email, kind, head, weight, location, notes, seller_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [name, phone, email, cut(b.kind, 60), Number.isFinite(head) ? head : null, cut(b.weight, 40), cut(b.location, 120), cut(b.message || b.notes, 2000), seller.id]
-      );
+      const head = num(b.head);
+      const kind = cut(b.kind, 60);
+      await addLead({
+        kind: 'Seller', name, phone, email, source: 'Website', referrer: cut(b.referred_by, 120) || 'None',
+        head, town: cut(b.location, 120), weight: cut(b.weight, 40),
+        wants: [kind, cut(b.message || b.notes, 2000)].filter(Boolean).join('. '),
+      });
       return json({ ok: true });
     }
 
-    // Contact form "Send a buyer": the sender is a referrer; Clay calls them for the buyer's details.
+    // Contact form "Send a buyer": we only know the sender, so the lead is "Buyer from <sender>" until Clay calls.
     if (looking === 'Send a buyer') {
-      const ref = await upsertReferrer({ name, phone, email });
       const note = cut(b.message, 1500);
-      await openReferral({ referrerId: ref?.id, buyerId: null, notes: note || 'Sent a buyer from the website. Call for details.' });
-      await query(
-        `INSERT INTO tasks (person, phone, reason, kind, due, done) VALUES ($1,$2,$3,'Follow-up',CURRENT_DATE,false)`,
-        [name, phone || null, `Sending Clay a buyer${note ? `: ${note}` : ''}`.slice(0, 300)]
-      );
+      await addLead({ kind: 'Buyer', name: `Buyer from ${name}`, source: 'Referral', referrer: name, referrer_phone: phone, referrer_email: email,
+        wants: `${note ? `${note} ` : ''}Call ${name}${phone ? ` (${phone})` : ''} for the buyer's details.`, refNote: note });
       return json({ ok: true });
     }
 
-    // Buying: the person goes straight into Buyers with their wish list, and onto the call list as a new lead.
-    const referrer = cut(b.referred_by, 120) || 'None';
+    // Buying: a buyer lead with their wish list.
     const kind = cut(b.want_kind, 60);
-    const head = parseInt(cut(b.want_head, 10), 10);
-    const hasHead = Number.isFinite(head) && head > 0;
+    const head = num(b.want_head);
     const town = cut(b.town, 120);
     const source = /referral|friend/i.test(cut(b.source, 60)) ? 'Referral' : cut(b.source, 60) || 'Website';
-    const summary = [kind && kind !== 'Not sure yet' ? kind : '', hasHead ? `${head} head` : '', town ? `near ${town}` : ''].filter(Boolean).join(', ');
-    const wants = [summary ? `${summary}.` : '', cut(b.message, 2000)].filter(Boolean).join(' ');
-    const buyer = await upsertBuyer({
-      name, phone, email, town, source, referrer, wants, categories: KINDS[kind] || null,
-      head_min: hasHead ? Math.max(1, Math.round(head * 0.75)) : null, head_max: hasHead ? Math.round(head * 1.25) : null,
+    const summary = [kind && kind !== 'Not sure yet' ? kind : '', head ? `${head} head` : '', town ? `near ${town}` : ''].filter(Boolean).join(', ');
+    await addLead({
+      kind: 'Buyer', name, phone, email, town, source, referrer: cut(b.referred_by, 120) || 'None',
+      wants: [summary ? `${summary}.` : '', cut(b.message, 2000)].filter(Boolean).join(' '), categories: KINDS[kind] || null, head,
     });
-    await query(
-      `INSERT INTO leads (name, phone, email, source, referrer, wants, categories, head, town, from_website, buyer_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10)`,
-      [name, phone, email, source, referrer, wants, KINDS[kind] || null, hasHead ? head : null, town || null, buyer.id]
-    );
-    // "Who sent you?" -> that person is a referrer with a referral waiting on the sale.
-    if (!isNobody(referrer)) {
-      const ref = await upsertReferrer({ name: referrer });
-      await openReferral({ referrerId: ref?.id, buyerId: buyer.id });
-    }
     return json({ ok: true });
   } catch (e) {
     return dbError(e);

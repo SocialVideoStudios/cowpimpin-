@@ -1,5 +1,5 @@
 'use client';
-// Search for a seller: sellers on file plus people who filled out the seller form,
+// Search for a seller: sellers on file plus seller leads (picking one makes them a client),
 // and add someone new on the spot.
 import { useMemo, useRef, useState } from 'react';
 import { useAdmin } from './store';
@@ -20,10 +20,10 @@ export default function SellerPicker({ value, onChange }) {
     const t = q.trim().toLowerCase(); const d = digits(q);
     const hit = (x) => !t || String(x.name).toLowerCase().includes(t) || (d.length >= 3 && digits(x.phone).includes(d));
     const sellers = data.sellers.filter(hit).sort((a, b) => a.name.localeCompare(b.name)).map((s) => ({ kind: 'seller', id: s.id, name: s.name, sub: [s.town, s.phone].filter(Boolean).join(' · ') }));
-    const forms = data.submissions.filter((x) => x.status === 'New' && hit(x) && !data.sellers.some((s) => same(s, x)))
-      .map((x) => ({ kind: 'form', id: x.id, name: x.name, sub: [x.head ? `${x.head} hd` : '', x.kind, x.location].filter(Boolean).join(' · '), x }));
+    const forms = data.leads.filter((x) => x.kind === 'Seller' && !x.seller_id && x.status !== 'Lost' && hit(x) && !data.sellers.some((s) => same(s, x)))
+      .map((x) => ({ kind: 'form', id: x.id, name: x.name, sub: [x.head ? `${x.head} hd` : '', x.town].filter(Boolean).join(' · '), x }));
     return [...sellers, ...forms].slice(0, 12);
-  }, [q, data.sellers, data.submissions]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q, data.sellers, data.leads]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function pick(r) {
     setOpen(false); setQ('');
@@ -31,8 +31,8 @@ export default function SellerPicker({ value, onChange }) {
     setBusy(true);
     try {
       const x = r.x;
-      const s = await create('sellers', { name: x.name, phone: x.phone, email: x.email, town: x.location });
-      await update('submissions', x.id, { status: 'Seller added' });
+      const s = await create('sellers', { name: x.name, phone: x.phone, email: x.email, town: x.town });
+      await update('leads', x.id, { seller_id: s.id, status: 'Won' });
       say(`${x.name} is now a seller.`); onChange(s.id);
     } finally { setBusy(false); }
   }
@@ -64,7 +64,7 @@ export default function SellerPicker({ value, onChange }) {
         <ul className="bp-list" role="listbox">
           {results.map((r) => (
             <li key={`${r.kind}${r.id}`}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(r)}>
-              <strong>{r.name}</strong>{r.kind === 'form' && <span className="bp-lead">Seller form</span>}
+              <strong>{r.name}</strong>{r.kind === 'form' && <span className="bp-lead">Lead</span>}
               {r.sub && <span className="muted small block">{r.kind === 'form' ? `${r.sub} · picking adds them as a seller` : r.sub}</span>}
             </button></li>
           ))}

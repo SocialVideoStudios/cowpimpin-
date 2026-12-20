@@ -20,7 +20,7 @@ export default function BuyerPicker({ value, onChange, autoFocus, placeholder = 
     const t = q.trim().toLowerCase(); const d = digits(q);
     const hit = (name, phone, town) => !t || String(name).toLowerCase().includes(t) || (d.length >= 3 && digits(phone).includes(d)) || String(town || '').toLowerCase().includes(t);
     const buyers = data.buyers.filter((b) => hit(b.name, b.phone, b.town)).sort((a, b) => a.name.localeCompare(b.name)).map((b) => ({ kind: 'buyer', id: b.id, name: b.name, sub: [b.town, b.phone].filter(Boolean).join(' · ') }));
-    const leads = data.leads.filter((l) => !l.buyer_id && hit(l.name, l.phone)).map((l) => ({ kind: 'lead', id: l.id, name: l.name, sub: ['Lead', l.phone, l.source].filter(Boolean).join(' · '), lead: l }));
+    const leads = data.leads.filter((l) => l.kind !== 'Seller' && !l.buyer_id && l.status !== 'Lost' && hit(l.name, l.phone)).map((l) => ({ kind: 'lead', id: l.id, name: l.name, sub: ['Lead', l.phone, l.source].filter(Boolean).join(' · '), lead: l }));
     // People added to the call list who were never made buyers (one entry per name).
     const seen = new Set([...buyers, ...leads].map((r) => r.name.trim().toLowerCase()));
     const calls = [];
@@ -55,7 +55,7 @@ export default function BuyerPicker({ value, onChange, autoFocus, placeholder = 
       const l = r.lead;
       const dup = findDuplicate(data.buyers, l);
       const b = dup || await create('buyers', { name: l.name, phone: l.phone, email: l.email, source: l.source, referrer: l.referrer || 'None', looking_for: l.wants, categories: l.categories || null, town: l.town || null, status: 'Active', pays: 'New' });
-      await update('leads', l.id, { buyer_id: b.id });
+      await update('leads', l.id, { buyer_id: b.id, status: 'Won' });
       say(dup ? `Linked ${l.name}'s lead to ${b.name}.` : `${l.name} is now a buyer.`);
       onChange(b.id);
     } finally { setBusy(false); }

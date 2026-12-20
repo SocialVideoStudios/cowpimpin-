@@ -6,7 +6,7 @@ export const useAdmin = () => useContext(Ctx);
 
 export const TABLE_NAMES = [
   'listings', 'buyers', 'buyer_notes', 'leads', 'tasks', 'sellers', 'submissions',
-  'purchases', 'deals', 'loads', 'spend', 'shoots', 'market_prices', 'sends', 'referrers', 'referrals',
+  'purchases', 'deals', 'loads', 'spend', 'shoots', 'market_prices', 'sends', 'referrers', 'referrals', 'pipeline',
 ];
 
 export async function api(path, { method = 'GET', body } = {}) {
@@ -97,7 +97,7 @@ export function listingOrder(a, b) {
 
 // Listings for sale that fit what a website lead asked for (treated like a buyer's wish list).
 export function leadMatches(lead, listings) {
-  if (!lead || !(lead.categories || lead.wants)) return [];
+  if (!lead || lead.kind === 'Seller' || !(lead.categories || lead.wants)) return [];
   const asBuyer = { status: 'Active', categories: lead.categories || '', looking_for: lead.categories ? '' : lead.wants || '', head_min: lead.head ? Math.round(lead.head * 0.75) : null, head_max: lead.head ? Math.round(lead.head * 1.25) : null };
   return listings.filter((l) => l.status === 'Available' && matchLevel(l, asBuyer));
 }

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useAdmin, matchLevel, findDuplicate, lastTalk, buyerRank, leadMatches } from '../store';
 import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, shortDate, telHref, smsHref, downloadCsv, today, money } from '../ui';
-import { LEAD_FIELDS, BUYER_QUICK_FIELDS, TASK_FIELDS } from '../forms';
+import { TASK_FIELDS } from '../forms';
 import ListingPanel from '../listing-panel';
 import AddBuyer from '../add-buyer';
 import BuyerPicker from '../buyer-picker';
@@ -13,21 +13,18 @@ const KIND_BADGE = { Match: 'rust', 'Wants a price': 'amber', 'New lead': 'blue'
 export default function Buyers() {
   const { data } = useAdmin();
   const initial = typeof window !== 'undefined' ? new URLSearchParams(location.search).get('tab') : null;
-  const [tab, setTab] = useState(initial || 'call');
+  const [tab, setTab] = useState(initial === 'wish' ? 'wish' : 'call');
   const [addingBuyer, setAddingBuyer] = useState(false);
   const openTasks = data.tasks.filter((t) => !t.done).length + data.leads.filter((l) => l.status === 'New').length;
-  const newLeads = data.leads.filter((l) => l.status === 'New').length;
   return (
     <>
       <PageHead title="Buyers" sub="Everyone Clay needs to talk to, and what they are after." actions={<Btn onClick={() => setAddingBuyer(true)}>+ Add a buyer</Btn>} />
       <Tabs value={tab} onChange={setTab} tabs={[
         { id: 'call', label: 'To call', count: openTasks || '' },
-        { id: 'leads', label: 'Leads', count: newLeads ? `${newLeads} new` : '' },
         { id: 'wish', label: 'Wish lists & matches' },
       ]} />
       {addingBuyer && <AddBuyer onClose={() => setAddingBuyer(false)} />}
       {tab === 'call' && <ToCall />}
-      {tab === 'leads' && <Leads />}
       {tab === 'wish' && <WishLists />}
     </>
   );
@@ -38,7 +35,7 @@ function ToCall() {
   const [adding, setAdding] = useState(false);
   const items = [
     ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, type: 'task', id: t.id, name: t.person, phone: t.phone, kind: t.kind || 'Follow-up', note: t.reason, due: t.due, at: t.created_at })),
-    ...data.leads.filter((l) => l.status === 'New').map((l) => ({ key: `l${l.id}`, type: 'lead', id: l.id, name: l.name, phone: l.phone, kind: 'New lead', note: [l.wants, l.source, l.referrer && l.referrer !== 'None' ? `referred by ${l.referrer}` : ''].filter(Boolean).join(' · '), match: leadMatches(l, data.listings).map((x) => x.name).join(', '), at: l.created_at })),
+    ...data.leads.filter((l) => l.status === 'New').map((l) => ({ key: `l${l.id}`, type: 'lead', id: l.id, name: l.name, phone: l.phone, kind: l.kind === 'Seller' ? 'Seller' : 'New lead', note: [l.wants, l.source, l.referrer && l.referrer !== 'None' ? `referred by ${l.referrer}` : ''].filter(Boolean).join(' · '), match: leadMatches(l, data.listings).map((x) => x.name).join(', '), at: l.created_at })),
   ];
   async function done(it) {
     try {
@@ -49,7 +46,7 @@ function ToCall() {
   }
   return (
     <>
-      <div className="bar-row"><p className="muted">This is the same list Clay gets in his morning text.</p><Btn kind="ghost" onClick={() => setAdding(true)}>+ Add someone to call</Btn></div>
+      <div className="bar-row"><p className="muted">This is the same list Clay gets in his morning text. New leads are on <a href="/admin/leads">Leads</a>.</p><Btn kind="ghost" onClick={() => setAdding(true)}>+ Add someone to call</Btn></div>
       {items.length ? (
         <div className="call-grid">
           {items.map((it) => (
@@ -79,54 +76,6 @@ function ToCall() {
               await create('tasks', { ...v, buyer_id: b?.id || null, person: b?.name || 'Buyer', phone: b?.phone || null });
               say(`${b?.name || 'They'} added to the call list.`); setAdding(false);
             }} />
-        </Modal>
-      )}
-    </>
-  );
-}
-
-function Leads() {
-  const { data, create, update, say, go } = useAdmin();
-  const [edit, setEdit] = useState(null);
-  async function toBuyer(l) {
-    const dup = findDuplicate(data.buyers, l);
-    if (dup) {
-      if (confirm(`This looks like ${dup.name}, who's already a buyer. Link this lead to them instead of adding a new buyer?`)) {
-        await update('leads', l.id, { buyer_id: dup.id });
-        say(`Linked to ${dup.name}.`); go(`/admin/buyers/${dup.id}`); return;
-      }
-    }
-    try {
-      const wish = { looking_for: l.wants, categories: l.categories || null, town: l.town || null };
-      if (l.head) { wish.head_min = Math.max(1, Math.round(l.head * 0.75)); wish.head_max = Math.round(l.head * 1.25); }
-      const b = await create('buyers', { name: l.name, phone: l.phone, email: l.email, source: l.source, referrer: l.referrer, ...wish });
-      await update('leads', l.id, { buyer_id: b.id });
-      say(l.categories ? 'Buyer added with their wish list from the website. They will show up in matches.' : 'Buyer added. Fill in their wish list so they show up in matches.');
-      go(`/admin/buyers/${b.id}`);
-    } catch (e) { say(e.message, true); }
-  }
-  return (
-    <>
-      <div className="bar-row"><p className="muted">Every inquiry: from the website, Messenger, calls and texts. Source and referrer are required.</p><span className="btn-row"><Btn kind="ghost" disabled={!data.leads.length} onClick={() => downloadCsv(`cowpimpin-leads-${today()}.csv`, ['Name', 'Phone', 'Email', 'Wants', 'Kind', 'Head', 'Where', 'Source', 'Referred by', 'Referrer phone', 'Status', 'Date'], data.leads.map((l) => [l.name, l.phone, l.email, l.wants, l.categories, l.head, l.town, l.source, l.referrer, l.referrer_phone, l.status, String(l.created_at).slice(0, 10)]))}>Export</Btn><Btn onClick={() => setEdit({})}>+ Log a lead</Btn></span></div>
-      <p className="note">Questions buyers send from a HerdYard listing (its cart or contact button) go to HerdYard, not here. Check them in <a href={HY_MANAGE} target="_blank" rel="noopener noreferrer">HerdYard ↗</a> and log the good ones with "+ Log a lead" so they get called.</p>
-      <Card pad={false}>
-        <Table minWidth={860} rows={data.leads} onRow={(l) => setEdit(l)}
-          empty={<Empty title="No leads yet.">Website inquiries arrive here automatically. Log Messenger, call and text leads with the button above.</Empty>}
-          cols={[
-            { key: 'name', label: 'Buyer', w: '20%', render: (l) => <TwoLine main={l.name} sub={l.phone || l.email} /> },
-            { key: 'wants', label: 'Wants', w: '26%', render: (l) => { const m = l.status === 'New' ? leadMatches(l, data.listings) : []; return <>{l.wants || '—'}{m.length > 0 && <span className="match-hint">Matches: {m.map((x) => x.name).join(', ')}</span>}</>; } },
-            { key: 'source', label: 'Source', w: '13%', render: (l) => <Badge kind="blue">{l.source}</Badge> },
-            { key: 'referrer', label: 'Referred by', w: '13%' },
-            { key: 'status', label: 'Status', w: '11%', render: (l) => <Badge kind={l.status === 'New' ? 'rust' : l.status === 'Won' ? 'green' : 'gray'}>{l.status}</Badge> },
-            { key: 'when', label: 'When', w: '9%', render: (l) => ago(l.created_at) },
-            { key: 'b', label: '', w: '8%', render: (l) => (l.buyer_id ? <button type="button" className="linkbtn" onClick={() => go(`/admin/buyers/${l.buyer_id}`)}>Buyer</button> : findDuplicate(data.buyers, l) ? <button type="button" className="linkbtn" onClick={() => toBuyer(l)}>Link to {findDuplicate(data.buyers, l).name.split(' ')[0]}</button> : <button type="button" className="linkbtn" onClick={() => toBuyer(l)}>Make buyer</button>) },
-          ]} />
-      </Card>
-      {edit && (
-        <Modal title={edit.id ? 'Edit lead' : 'Log a lead'} onClose={() => setEdit(null)}>
-          <RecordForm fields={[...LEAD_FIELDS, ...(edit.id ? [{ k: 'status', label: 'Status', type: 'select', options: ['New', 'Called', 'Won', 'Lost'], blank: false }] : [])]}
-            initial={edit.id ? edit : { referrer: 'None' }} onCancel={() => setEdit(null)} submitLabel="Save lead"
-            onSubmit={async (v) => { if (edit.id) await update('leads', edit.id, v); else await create('leads', v); say('Lead saved.'); setEdit(null); }} />
         </Modal>
       )}
     </>

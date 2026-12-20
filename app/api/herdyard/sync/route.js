@@ -1,5 +1,6 @@
 import { adminRoute, json, fail, body } from '@/lib/api';
 import { syncListings } from '@/lib/herdyard';
+import { syncPipeline } from '@/lib/pipeline';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,7 +9,9 @@ export const dynamic = 'force-dynamic';
 export const POST = adminRoute(async (req) => {
   const b = await body(req);
   try {
-    return json(await syncListings({ force: Boolean(b.force) }));
+    const r = await syncListings({ force: Boolean(b.force) });
+    await syncPipeline().catch(() => {});
+    return json(r);
   } catch (e) {
     return fail(e.message || "Couldn't reach HerdYard right now.", 502);
   }

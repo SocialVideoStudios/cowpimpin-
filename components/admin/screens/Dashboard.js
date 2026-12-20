@@ -25,7 +25,7 @@ export default function Dashboard() {
   const hyUnsold = [...new Map(data.deals.map((d) => needsHySold(d, byListing)).filter(Boolean).map((l) => [l.id, l])).values()];
   const toCall = [
     ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, name: t.person, why: t.kind || 'Follow-up', note: t.reason, at: t.created_at })),
-    ...data.leads.filter((l) => l.status === 'New').map((l) => { const m = leadMatches(l, L); return { key: `l${l.id}`, name: l.name, why: 'New lead', note: [l.wants, l.source].filter(Boolean).join(' · '), match: m.length ? m.map((x) => x.name).join(', ') : '', at: l.created_at }; }),
+    ...data.leads.filter((l) => l.status === 'New').map((l) => { const m = leadMatches(l, L); return { key: `l${l.id}`, name: l.name, why: l.kind === 'Seller' ? 'Seller lead' : 'New lead', note: [l.wants, l.source].filter(Boolean).join(' · '), match: m.length ? m.map((x) => x.name).join(', ') : '', at: l.created_at }; }),
   ];
   const waitingPrice = data.tasks.filter((t) => !t.done && t.kind === 'Wants a price').length;
 
@@ -49,7 +49,7 @@ export default function Dashboard() {
       <PageHead title={`Mornin', ${first}`} sub="Here's what's on the books today."
         actions={<>
           <input type="search" className="search" placeholder="Search listings…" aria-label="Search listings" value={q} onChange={(e) => setQ(e.target.value)} />
-          <Btn kind="ghost" onClick={() => setAddBuyer(true)}>+ Add a buyer</Btn><Btn onClick={() => setLogLead(true)}>+ Log a lead</Btn>
+          <Btn kind="ghost" onClick={() => setAddBuyer(true)}>+ Add a buyer</Btn><Btn onClick={() => setLogLead(true)}>+ Add a lead</Btn>
         </>} />
 
       <section className="stats4" aria-label="At a glance">
@@ -107,7 +107,7 @@ export default function Dashboard() {
             <ul className="list">
               {toCall.slice(0, 4).map((c) => (
                 <li key={c.key} className="list-item">
-                  <div className="li-top"><strong>{c.name}</strong><Badge kind={c.why === 'Match' ? 'rust' : c.why === 'Wants a price' ? 'amber' : c.why === 'New lead' ? 'blue' : 'gray'}>{c.why}</Badge></div>
+                  <div className="li-top"><strong>{c.name}</strong><Badge kind={c.why === 'Match' ? 'rust' : c.why === 'Wants a price' ? 'amber' : c.why === 'New lead' ? 'blue' : c.why === 'Seller lead' ? 'purple' : 'gray'}>{c.why}</Badge></div>
                   <span className="muted small">{c.note || ago(c.at)}</span>
                   {c.match && <span className="match-hint">Matches: {c.match}</span>}
                 </li>
@@ -135,8 +135,8 @@ export default function Dashboard() {
       </section>
 
       {logLead && (
-        <Modal title="Log a lead" onClose={() => setLogLead(false)}>
-          <RecordForm fields={LEAD_FIELDS} initial={{ referrer: 'None' }} onCancel={() => setLogLead(false)} submitLabel="Save lead"
+        <Modal title="Add a lead" onClose={() => setLogLead(false)}>
+          <RecordForm fields={LEAD_FIELDS} initial={{ kind: 'Buyer', referrer: 'None', status: 'New' }} onCancel={() => setLogLead(false)} submitLabel="Save lead"
             onSubmit={async (v) => { await create('leads', v); say('Lead saved.'); setLogLead(false); }} />
         </Modal>
       )}

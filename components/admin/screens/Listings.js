@@ -21,7 +21,6 @@ export default function Listings() {
     if (filter === 'Registered') return /regist|sire/i.test(`${l.category} ${l.reg_no || ''}`);
     return (filter === 'All' || l.status === filter) && (!q || `${l.name} ${l.details || ''} ${l.category || ''} ${l.lot || ''}`.toLowerCase().includes(q.toLowerCase()));
   });
-  const subs = data.submissions.filter((s) => s.status === 'New');
   const listingsById = byId(L);
   const shoots = data.shoots.filter((s) => s.status !== 'Done');
 
