@@ -4,14 +4,12 @@ import { useAdmin, monthStart, byId, listingOrder, leadMatches } from '../store'
 import { needsHySold } from './Deals';
 import ListingPanel, { listingSale } from '../listing-panel';
 import AddBuyer from '../add-buyer';
-import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, telHref } from '../ui';
+import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, telHref, shortDate } from '../ui';
 import { StatusPicker, copyListingLink, HY_MANAGE } from '../shared';
 import { LEAD_FIELDS } from '../forms';
 
 export default function Dashboard() {
   const { data, user, update, create, say, go, hy, syncHy } = useAdmin();
-  const [q, setQ] = useState('');
-  const [filter, setFilter] = useState('For sale');
   const [logLead, setLogLead] = useState(false);
   const [open, setOpen] = useState(null);
   const [addBuyer, setAddBuyer] = useState(false);
@@ -30,12 +28,11 @@ export default function Dashboard() {
   const newLeads = data.leads.filter((l) => l.status === 'New').length;
   const waitingPrice = data.tasks.filter((t) => !t.done && t.kind === 'Wants a price').length;
 
-  const shown = L.filter((l) => (filter === 'All' || (filter === 'For sale' ? l.status !== 'Sold' : l.status === filter)) && (!q || `${l.name} ${l.details || ''} ${l.category || ''}`.toLowerCase().includes(q.toLowerCase())));
 
-  const bySource = {};
-  for (const l of data.leads) bySource[l.source || 'Other'] = (bySource[l.source || 'Other'] || 0) + 1;
-  const sources = Object.entries(bySource).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const maxS = Math.max(1, ...sources.map((s) => s[1]));
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const weekOut = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const loadsSoon = data.loads.filter((x) => x.status !== 'Delivered' && (!x.pickup_date || String(x.pickup_date).slice(0, 10) <= weekOut))
+    .sort((a, b) => String(a.pickup_date || '9999').localeCompare(String(b.pickup_date || '9999'))).slice(0, 6);
 
   async function markPulled() {
     try {
@@ -49,7 +46,6 @@ export default function Dashboard() {
     <>
       <PageHead back={false} title={`Mornin', ${first}`} sub="Here's what's on the books today."
         actions={<>
-          <input type="search" className="search" placeholder="Search listings…" aria-label="Search listings" value={q} onChange={(e) => setQ(e.target.value)} />
           <Btn kind="ghost" onClick={() => setAddBuyer(true)}>+ Add a buyer</Btn><Btn onClick={() => setLogLead(true)}>+ Add a lead</Btn>
         </>} />
 
@@ -80,30 +76,7 @@ export default function Dashboard() {
       )}
 
       <div className="row">
-        <Card className="grow" pad={false} title="Listings" right={
-          <div className="chips">
-            {['For sale', 'Sold', 'All'].map((f) => (
-              <button key={f} type="button" className={`chip${filter === f ? ' on' : ''}`} onClick={() => setFilter(f)}>{f === 'For sale' ? `For sale ${L.filter((l) => l.status !== 'Sold').length}` : f}</button>
-            ))}
-          </div>}>
-          <Table minWidth={620} rows={shown.slice(0, 8)} onRow={(l) => setOpen(l)}
-            empty={<Empty title={L.length ? (filter === 'For sale' ? 'Nothing for sale right now.' : 'Nothing matches.') : 'No listings yet.'} action={!L.length && <Btn onClick={() => syncHy(true)}>Sync HerdYard listings</Btn>}>{L.length ? (filter === 'For sale' ? 'List new cattle in HerdYard and they show up here.' : 'Try another filter or search.') : 'Listings come from Clay’s HerdYard store. Add a group there and it shows up here.'}</Empty>}
-            cols={[
-              { key: 'name', label: 'Group', w: '38%', render: (l) => (
-                <span className="thumb-row">
-                  {l.image ? <img src={l.image} alt="" className="thumb" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /> : <span className="thumb" aria-hidden="true" />}
-                  <TwoLine main={l.name} sub={[l.category, l.lot ? `Lot ${l.lot}` : '', l.breed].filter(Boolean).join(' · ')} />
-                </span>
-              ) },
-              { key: 'head', label: 'Head', w: '9%' },
-              { key: 'price', label: 'Price', w: '17%', render: (l) => (l.price ? `${l.price}${l.price_unit ? ` ${l.price_unit}` : ''}` : '—') },
-              { key: 'status', label: 'Status', w: '20%', render: (l) => <StatusPicker listing={l} /> },
-              { key: 'link', label: 'Link', w: '16%', render: (l) => <button type="button" className="linkbtn" onClick={() => copyListingLink(l, say)}>Copy</button> },
-            ]} />
-          {shown.length > 8 && <div className="card-foot"><button type="button" className="linkbtn" onClick={() => go('/admin/listings')}>See all {shown.length} listings →</button></div>}
-        </Card>
-
-        <Card className="narrow call-first" pad={false} title="To call today" right={<span className="head-links"><button type="button" className="linkbtn" onClick={() => go('/admin/pipeline?tab=buyers')}>New leads</button><button type="button" className="linkbtn" onClick={() => go('/admin/buyers?show=call')}>Buyers</button></span>}>
+        <Card className="grow call-first" pad={false} title="To call today" right={<span className="head-links"><button type="button" className="linkbtn" onClick={() => go('/admin/pipeline?tab=buyers')}>New leads</button><button type="button" className="linkbtn" onClick={() => go('/admin/buyers?show=call')}>Buyers</button></span>}>
           {toCall.length ? (
             <ul className="list">
               {toCall.slice(0, 6).map((c) => (
@@ -121,14 +94,21 @@ export default function Dashboard() {
       </div>
 
       <section className="two-col">
-        <Card title="Leads by source">
-          {sources.length ? (
-            <div className="bars">
-              {sources.map(([s, n]) => (
-                <div className="bar" key={s}><span className="bar-l" title={s}>{s}</span><span className="bar-t"><span className="bar-f" style={{ width: `${(n / maxS) * 100}%` }} /></span><span className="bar-n">{n}</span></div>
-              ))}
-            </div>
-          ) : <p className="muted">Once leads come in, you'll see which platforms bring buyers.</p>}
+        <Card pad={false} title="Trucking this week" right={<button type="button" className="linkbtn" onClick={() => go('/admin/pipeline?tab=trucking')}>All loads</button>}>
+          {loadsSoon.length ? (
+            <ul className="list">
+              {loadsSoon.map((x) => {
+                const d = data.deals.find((y) => y.id === x.deal_id);
+                const late = x.pickup_date && String(x.pickup_date).slice(0, 10) < todayIso;
+                return (
+                  <li key={x.id} className="list-item">
+                    <div className="li-top"><strong>{d?.title || 'Load'}</strong><Badge kind={late ? 'rust' : 'blue'}>{x.pickup_date ? `${late ? 'Was ' : ''}${shortDate(x.pickup_date)}${x.pickup_time ? ` · ${x.pickup_time}` : ''}` : 'No date'}</Badge></div>
+                    <span className="muted small">{[x.trucker || 'Trucker not set', [x.route_from, x.route_to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ')}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <Empty title="No loads this week.">Schedule one from a sale, or on the Pipeline's Trucking tab.</Empty>}
         </Card>
         <div className="card pad dark-card">
           <h2>New cattle in?</h2>

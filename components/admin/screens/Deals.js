@@ -58,7 +58,7 @@ function Board({ onOpen }) {
   );
 }
 
-function DealEditor({ deal, onClose, onScheduleLoad }) {
+export function DealEditor({ deal, onClose, onScheduleLoad }) {
   const { data, settings, create, update, remove, say } = useAdmin();
   const [stage, setStage] = useState(deal?.stage || 'Offer');
   const checklist = settings.paperwork_checklist || [];
@@ -169,14 +169,12 @@ function FormWatcher({ fields, initial, onChange, onSubmit, onCancel, extra, dan
   );
 }
 
-function Deliveries({ preset, onPresetUsed }) {
+export function Deliveries({ preset, onPresetUsed }) {
   const { data, settings, create, update, remove, say, go } = useAdmin();
   const [edit, setEdit] = useState(preset || null);
   useEffect(() => { if (preset) onPresetUsed(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const deals = byId(data.deals);
   const buyers = byId(data.buyers);
-  const terms = settings.deal_terms || {};
-  const T = [['Deposit', terms.deposit], ['Weighing', terms.weighing], ['Death loss in transit', terms.death_loss], ['Pickup', terms.pickup], ['Paperwork', terms.paperwork]];
   return (
     <>
       <Card pad={false} title="Loads" right={<Btn small kind="ghost" onClick={() => setEdit({})}>+ Schedule a load</Btn>}>
@@ -194,12 +192,6 @@ function Deliveries({ preset, onPresetUsed }) {
               ? <a className="linkbtn" href={smsHref(l.trucker_phone, loadText(l, deals.get(l.deal_id)))} onClick={(e) => e.stopPropagation()}>Text trucker</a>
               : null) },
           ]} />
-      </Card>
-      <Card title="Deal terms" right={<Badge kind="blue">Standard · added to every deal</Badge>}>
-        <div className="terms">
-          {T.map(([k, v]) => <div key={k}><span className="term-k">{k}</span><span className="term-v">{v || <em className="muted">Not set yet</em>}</span></div>)}
-        </div>
-        <button type="button" className="linkbtn" onClick={() => go('/admin/settings?tab=terms')}>Edit terms in Settings</button>
       </Card>
       {edit && (
         <Modal title={edit.id ? 'Edit load' : 'Schedule a load'} onClose={() => setEdit(null)} wide>
@@ -227,7 +219,7 @@ function loadText(l, d) {
   ].filter(Boolean).join(' ');
 }
 
-function exportDeals(data) {
+export function exportDeals(data) {
   const buyers = byId(data.buyers);
   const listings = byId(data.listings);
   downloadCsv(`cowpimpin-deals-${today()}.csv`,
@@ -236,4 +228,13 @@ function exportDeals(data) {
       const l = listings.get(d.listing_id);
       return [d.title, d.stage, buyers.get(d.buyer_id)?.name || '', l?.name || '', l?.lot || '', d.head, d.priced_by, d.price, dealTotal(d) || '', d.deposit, d.deposit_paid ? 'Yes' : 'No', d.referrer, referralFee(d) || '', d.referral_paid ? 'Yes' : 'No', d.closed_on ? String(d.closed_on).slice(0, 10) : ''];
     }));
+}
+
+// Opening a deal from a listing or from Money. "Schedule the load" hands off to Pipeline → Trucking.
+export function DealModal({ deal, onClose }) {
+  const { go } = useAdmin();
+  return (
+    <DealEditor deal={deal?.id ? deal : null} onClose={onClose}
+      onScheduleLoad={(prefill) => { globalThis.__cpLoadPrefill = prefill; onClose(); go('/admin/pipeline?tab=trucking'); }} />
+  );
 }

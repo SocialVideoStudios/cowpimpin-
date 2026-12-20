@@ -9,6 +9,7 @@ import { HY_MANAGE } from './shared';
 import BuyerPicker from './buyer-picker';
 import SellerPicker from './seller-picker';
 import ActivityMap from './activity-map';
+import { DealModal } from './screens/Deals';
 import { spendFields } from './forms';
 
 const INTEREST = ['Interested', 'Wants a price', 'Passed', 'No answer'];
@@ -35,6 +36,7 @@ export default function ListingPanel({ listing, onClose, startView = 'main' }) {
   if (view === 'hold') return <HoldForm l={l} onClose={onClose} onBack={() => setView('main')} />;
   if (view === 'map') return <ActivityMap listing={l} onClose={() => setView('main')} />;
   if (view === 'spend') return <SpendForm l={l} onClose={() => setView('main')} />;
+  if (view === 'deal' && sale) return <DealModal deal={sale} onClose={() => setView('main')} />;
 
   async function setStatus(s) {
     if (s === l.status) return;
@@ -68,7 +70,7 @@ export default function ListingPanel({ listing, onClose, startView = 'main' }) {
           </div>
         </section>
 
-        <PeopleBox l={l} sale={sale} buyers={buyers} onRecord={() => setView('sell')} onMap={() => setView('map')} />
+        <PeopleBox l={l} sale={sale} buyers={buyers} onRecord={() => setView('sell')} onMap={() => setView('map')} onDeal={() => setView('deal')} />
         {l.status === 'Sold' && !sale && !l.hy_history && <SaleBox l={l} sale={sale} buyers={buyers} onRecord={() => setView('sell')} />}
 
         {l.status !== 'Sold' && <HoldBox l={l} buyers={buyers} onHold={() => setView('hold')} />}
@@ -109,7 +111,7 @@ function SaleBox({ l, sale, buyers, onRecord }) {
       <section className="lp-box sale">
         <div className="lp-head"><h3>{sale.stage === 'Paid' ? 'Sold' : 'Sale in progress'}</h3><Badge kind={sale.stage === 'Paid' ? 'green' : 'amber'}>{sale.stage}</Badge></div>
         <p className="sale-line"><strong>{b ? b.name : <span className="warn-text">Who bought it? Add the buyer on the deal</span>}</strong>{sale.head ? ` · ${sale.head} hd` : ''}{per ? ` · ${money(per)}/hd` : ''}{total ? <> · <strong>{money(total)}</strong></> : ''}{sale.closed_on ? ` · ${shortDate(sale.closed_on)}` : ''}</p>
-        <button type="button" className="linkbtn" onClick={() => go('/admin/deals')}>Open the deal</button>
+        <button type="button" className="linkbtn" onClick={() => setView('deal')}>Open the deal</button>
       </section>
     );
   }
@@ -429,7 +431,7 @@ function SendToBuyers({ l, onClose, onBack }) {
 }
 
 // Everyone tied to this group of cattle: whose they were, who bought them, who sent the buyer.
-function PeopleBox({ l, sale, buyers, onRecord, onMap }) {
+function PeopleBox({ l, sale, buyers, onRecord, onMap, onDeal }) {
   const { data, update, create, say, go } = useAdmin();
   const [editing, setEditing] = useState(null); // 'seller' | 'referrer'
   const seller = data.sellers.find((x) => x.id === l.seller_id)
@@ -477,7 +479,7 @@ function PeopleBox({ l, sale, buyers, onRecord, onMap }) {
             {' '}<Badge kind={sale.stage === 'Paid' ? 'green' : 'amber'}>{sale.stage}</Badge>
           </span>
         ) : <span className="who-v muted">{l.status === 'Sold' ? 'Not recorded yet' : 'Not sold yet'}</span>}
-        {sale ? <button type="button" className="linkbtn" onClick={() => go('/admin/deals')}>Open deal</button> : <button type="button" className="linkbtn" onClick={onRecord}>Record the sale</button>}
+        {sale ? <button type="button" className="linkbtn" onClick={onDeal}>Open deal</button> : <button type="button" className="linkbtn" onClick={onRecord}>Record the sale</button>}
       </div>
 
       <div className="who-row">

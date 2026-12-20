@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useAdmin, byId, dealTotal, referralFee, hasReferrer, FINDERS_FEE, dealProfit, costInPeriod, monthlyRate, SOURCES } from '../store';
 import { listingSale } from '../listing-panel';
+import { DealModal, exportDeals } from './Deals';
 import { PageHead, Tabs, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, money, shortDate, today, telHref, ask, dateRange } from '../ui';
 import { spendFields, costFields } from '../forms';
 
@@ -36,6 +37,7 @@ function Sales() {
   const [edit, setEdit] = useState(null);
   const [openL, setOpenL] = useState(null);
   const [costEdit, setCostEdit] = useState(null);
+  const [dealOpen, setDealOpen] = useState(null);
   const from = since(period);
   const buyers = byId(data.buyers);
   const closed = data.deals.filter((d) => d.stage === 'Paid' && day(d.closed_on || d.updated_at) >= from);
@@ -80,17 +82,23 @@ function Sales() {
   const byPlatform = {};
   for (const d of closed) {
     const src = buyers.get(d.buyer_id)?.source || 'Unknown';
-    byPlatform[src] = byPlatform[src] || { platform: src, deals: 0, head: 0, total: 0, spend: 0 };
+    byPlatform[src] = byPlatform[src] || { platform: src, leads: 0, deals: 0, head: 0, total: 0, spend: 0 };
     byPlatform[src].deals++; byPlatform[src].head += Number(d.head) || 0; byPlatform[src].total += dealTotal(d);
   }
   for (const s of spendRows) {
     // Only marketing paid to a platform buyers find Clay on (Facebook, Cattle Alert…) belongs here.
     const p = SOURCES.find((x) => x.toLowerCase() === String(s.vendor || s.platform || '').toLowerCase());
     if (!p) continue;
-    byPlatform[p] = byPlatform[p] || { platform: p, deals: 0, head: 0, total: 0, spend: 0 };
+    byPlatform[p] = byPlatform[p] || { platform: p, leads: 0, deals: 0, head: 0, total: 0, spend: 0 };
     byPlatform[p].spend += Number(s.amount) || 0;
   }
-  const platforms = Object.values(byPlatform).sort((a, b) => b.total - a.total);
+  // Leads that came in from each platform in this period.
+  for (const ld of data.leads.filter((x) => day(x.created_at) >= from)) {
+    const p = ld.source || 'Other';
+    byPlatform[p] = byPlatform[p] || { platform: p, leads: 0, deals: 0, head: 0, total: 0, spend: 0 };
+    byPlatform[p].leads += 1;
+  }
+  const platforms = Object.values(byPlatform).sort((a, b) => b.total - a.total || b.leads - a.leads);
 
   return (
     <>
@@ -101,8 +109,8 @@ function Sales() {
         <Stat label="Costs" value={money(spend + regular)} sub={`Marketing ${money(spend)} · Regular ${money(regular)}`} />
         <Stat label="Clay kept" value={money(kept)} sub={unknown ? `${unknown} sale${unknown === 1 ? '' : 's'} missing Clay's commission` : "after finder's fees, marketing and regular costs"} tone="rust" />
       </section>
-      <Card pad={false} title="Sales" right={<span className="muted small">Who bought what, and for how much</span>}>
-        <Table minWidth={760} rows={salesRows}
+      <Card pad={false} title="Sales" right={<><span className="muted small">Tap a sale to open the deal</span><Btn small kind="ghost" disabled={!data.deals.length} onClick={() => exportDeals(data)}>Export</Btn></>}>
+        <Table minWidth={760} rows={salesRows} onRow={(d) => setDealOpen(d)}
           empty={<Empty title="No sales in this period.">Record a sale from a listing ("Record the sale") or move a deal to Paid.</Empty>}
           cols={[
             { key: 'd', label: 'Date', w: '11%', render: (d) => shortDate(d.closed_on || String(d.updated_at).slice(0, 10)) },
@@ -114,15 +122,16 @@ function Sales() {
             { key: 'made', label: 'Clay made', w: '13%', render: (d) => { const p = dealProfit(d, data); return p === null ? <span className="muted small">—</span> : <strong>{money(p)}</strong>; } },
           ]} />
       </Card>
-      <Card pad={false} title="Which platforms sell cattle" right={<span className="muted small">Based on where each buyer found Clay</span>}>
+      <Card pad={false} title="Which platforms work" right={<span className="muted small">Leads, sales and marketing, by where people found Clay</span>}>
         <Table minWidth={620} rows={platforms} rowKey={(r) => r.platform}
-          empty={<Empty title="No closed deals or spend in this period.">Close a deal (stage Paid) or log spend to see this.</Empty>}
+          empty={<Empty title="Nothing in this period yet.">Leads, sales and marketing show up here as they come in.</Empty>}
           cols={[
-            { key: 'platform', label: 'Platform', w: '28%' },
-            { key: 'deals', label: 'Deals', w: '12%' },
-            { key: 'head', label: 'Head sold', w: '15%' },
-            { key: 'total', label: 'Sales', w: '18%', render: (r) => money(r.total) },
-            { key: 'spend', label: 'Marketing with them', w: '27%', render: (r) => money(r.spend) },
+            { key: 'platform', label: 'Platform', w: '24%' },
+            { key: 'leads', label: 'Leads', w: '11%' },
+            { key: 'deals', label: 'Deals', w: '11%' },
+            { key: 'head', label: 'Head sold', w: '13%' },
+            { key: 'total', label: 'Sales', w: '15%', render: (r) => money(r.total) },
+            { key: 'spend', label: 'Marketing', w: '26%', render: (r) => money(r.spend) },
           ]} />
       </Card>
       <Card pad={false} title="Regular costs" right={<><span className="muted small">{money(perMonth)} a month</span><Btn small onClick={() => setCostEdit({})}>+ Add a regular cost</Btn></>}>
@@ -156,6 +165,7 @@ function Sales() {
             { key: 'amount', label: 'Amount', w: '12%', render: (s) => money(s.amount, true) },
           ]} />
       </Card>
+      {dealOpen && <DealModal deal={dealOpen} onClose={() => setDealOpen(null)} />}
       {costEdit && (
         <Modal title={costEdit.id ? 'Edit regular cost' : 'Add a regular cost'} onClose={() => setCostEdit(null)}>
           <RecordForm fields={costFields(data.costs, data.spend)} initial={costEdit.id ? costEdit : { every: 'Month', started_on: today() }} onCancel={() => setCostEdit(null)} submitLabel="Save"

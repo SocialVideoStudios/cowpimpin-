@@ -9,6 +9,7 @@ import { LEAD_FIELDS, loadFields } from '../forms';
 import { HY_MANAGE } from '../shared';
 import ListingPanel, { listingSale } from '../listing-panel';
 import BuyerLeads, { MakeClient } from './Leads';
+import { Deliveries } from './Deals';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { sellerPayouts, PaySeller } from './Sellers';
 import ActivityMap from '../activity-map';
@@ -73,8 +74,9 @@ export function cardInfo(c, data) {
 export default function Pipeline({ initialTab }) {
   const router = useRouter();
   const params = useSearchParams();
-  const tab = initialTab || (params.get('tab') === 'buyers' ? 'buyers' : 'cattle');
-  const pickTab = (t) => router.replace(t === 'buyers' ? '/admin/pipeline?tab=buyers' : '/admin/pipeline');
+  const tab = initialTab || (['buyers', 'trucking'].includes(params.get('tab')) ? params.get('tab') : 'cattle');
+  const pickTab = (t) => router.replace(t === 'cattle' ? '/admin/pipeline' : `/admin/pipeline?tab=${t}`);
+  const [loadPreset, setLoadPreset] = useState(() => { const p = globalThis.__cpLoadPrefill || null; globalThis.__cpLoadPrefill = null; return p; });
   const { data, settings, create, update, say } = useAdmin();
   const [drag, setDrag] = useState(null);
   const [over, setOver] = useState(null);
@@ -132,16 +134,17 @@ export default function Pipeline({ initialTab }) {
 
   return (
     <>
-      <PageHead title="Pipeline" sub={tab === 'buyers' ? 'New buyer inquiries, from first call to buyer. Drag a card along, or tap its buttons.' : "Every group of cattle, from the seller's first call to everyone paid. Drag a card along, or tap Next."}
+      <PageHead title="Pipeline" sub={tab === 'buyers' ? 'New buyer inquiries, from first call to buyer. Drag a card along, or tap its buttons.' : tab === 'trucking' ? 'Loads going out: pickup, trucker, route. Text the trucker the details in one tap.' : "Every group of cattle, from the seller's first call to everyone paid. Drag a card along, or tap Next."}
         actions={<>
-          <input type="search" className="search sm" placeholder="Search…" aria-label="Search the pipeline" value={q} onChange={(e) => setQ(e.target.value)} />
+          {tab !== 'trucking' && <input type="search" className="search sm" placeholder="Search…" aria-label="Search the pipeline" value={q} onChange={(e) => setQ(e.target.value)} />}
           {tab === 'cattle' && <Btn onClick={() => setAdding(true)}>+ Add a seller lead</Btn>}
         </>} />
       <Tabs value={tab} onChange={pickTab} tabs={[
         { id: 'cattle', label: 'Cattle', count: data.leads.filter((l) => l.kind === 'Seller' && l.status === 'New').length ? `${data.leads.filter((l) => l.kind === 'Seller' && l.status === 'New').length} new` : '' },
         { id: 'buyers', label: 'Buyers', count: data.leads.filter((l) => (l.kind || 'Buyer') === 'Buyer' && l.status === 'New').length ? `${data.leads.filter((l) => (l.kind || 'Buyer') === 'Buyer' && l.status === 'New').length} new` : '' },
+        { id: 'trucking', label: 'Trucking', count: data.loads.filter((x) => x.status !== 'Delivered').length ? `${data.loads.filter((x) => x.status !== 'Delivered').length} coming up` : '' },
       ]} />
-      {tab === 'buyers' ? <BuyerLeads q={q} /> : <>
+      {tab === 'buyers' ? <BuyerLeads q={q} /> : tab === 'trucking' ? <Deliveries preset={loadPreset} onPresetUsed={() => setLoadPreset(null)} /> : <>
 
       <nav className="pl-jump" aria-label="Jump to a step">
         {STEPS.map((s, i) => (
