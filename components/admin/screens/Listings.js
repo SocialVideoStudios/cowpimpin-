@@ -10,11 +10,13 @@ export default function Listings() {
   const { data, update, create, say, go, hy, syncHy } = useAdmin();
   const [filter, setFilter] = useState('All');
   const [q, setQ] = useState('');
+  const [older, setOlder] = useState(false); // sales from before the manager was set up
   const [editor, setEditor] = useState(null); // { listing } | { prefill, submission } | {}
   const [shootFor, setShootFor] = useState(null);
 
 
-  const L = [...data.listings].sort(listingOrder);
+  const history = data.listings.filter((l) => l.hy_history);
+  const L = [...data.listings].filter((l) => older || !l.hy_history).sort(listingOrder);
   const shootsBy = {};
   for (const s of data.shoots) if (s.listing_id && s.status !== 'Done') shootsBy[s.listing_id] = s;
   const shown = L.filter((l) => {
@@ -81,6 +83,7 @@ export default function Listings() {
               </span>
             ) },
           ]} />
+        {history.length > 0 && <div className="card-foot"><button type="button" className="linkbtn" onClick={() => setOlder((o) => !o)}>{older ? 'Hide' : 'Show'} {history.length} earlier HerdYard sale{history.length === 1 ? '' : 's'}</button></div>}
       </Card>
 
       <section>

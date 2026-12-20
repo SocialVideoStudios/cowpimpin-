@@ -9,6 +9,8 @@ import { LEAD_FIELDS, loadFields } from '../forms';
 import { HY_MANAGE } from '../shared';
 import ListingPanel, { listingSale } from '../listing-panel';
 import { MakeClient } from './Leads';
+import { sellerPayouts, PaySeller } from './Sellers';
+import ActivityMap from '../activity-map';
 
 export const STEPS = [
   { id: 'lead', label: 'Lead', group: 'Seller' },
@@ -95,6 +97,10 @@ export default function Pipeline() {
     if (to >= 5 && !info.sale) { setNeed({ type: 'sale', card: c, to }); return; }
     const step = STEPS[to].id;
     if (step === 'trucking' && !info.loads.length) { setNeed({ type: 'load', card: c, to }); return; }
+    if (step === 'seller_paid') {
+      const row = sellerPayouts(data).find((r) => r.listing?.id === info.listing?.id && !r.paid);
+      if (row) { setNeed({ type: 'seller', card: c, to, row }); return; }
+    }
     try {
       // Record what the move means, so the rest of the manager agrees with the board.
       if (step === 'contacted' && info.lead?.status === 'New') await update('leads', info.lead.id, { status: 'Called' });
@@ -104,7 +110,6 @@ export default function Pipeline() {
         if (info.listing && info.listing.status !== 'Sold') await update('listings', info.listing.id, { status: 'Sold' });
       }
       if (step === 'delivered') for (const x of info.loads.filter((y) => y.status !== 'Delivered')) await update('loads', x.id, { status: 'Delivered' });
-      if (step === 'seller_paid') for (const p of info.purchases.filter((y) => !y.seller_paid)) await update('purchases', p.id, { seller_paid: true, paid_on: today() });
       let extra = '';
       if (step === 'referrer_paid') {
         const open2 = info.refs.filter((r) => r.status !== 'Paid');
@@ -194,6 +199,7 @@ export default function Pipeline() {
         );
       })()}
 
+      {need?.type === 'seller' && <PaySeller row={need.row} onClose={() => setNeed(null)} onPaid={() => update('pipeline', need.card.id, { stage: 'seller_paid' })} />}
       {card && <CardModal card={card} onClose={() => setOpen(null)} onMove={(to) => { setOpen(null); move(card, to); }} />}
       {adding && (
         <Modal title="Add a seller lead" onClose={() => setAdding(false)}>
@@ -244,14 +250,17 @@ function CardModal({ card, onClose, onMove }) {
   const info = cardInfo(card, data);
   const [notes, setNotes] = useState(card.notes || '');
   const [panel, setPanel] = useState(false);
+  const [map, setMap] = useState(false);
   if (panel && info.listing) return <ListingPanel listing={info.listing} onClose={onClose} />;
+  if (map && info.listing) return <ActivityMap listing={info.listing} onClose={() => setMap(false)} />;
   const person = info.lead || info.seller;
   return (
     <Modal title={info.listing?.name || `${person?.name || 'Cattle'}`} onClose={onClose}>
+      <div className="cm-body">
       <p className="muted small">Now at <strong>{STEPS[info.idx].label}</strong>{info.lead ? ` · lead from ${info.lead.source || 'the website'} ${ago(info.lead.created_at)}` : ''}</p>
       {info.lead && (info.lead.wants || info.lead.head) && <p className="small">{[info.lead.head ? `${info.lead.head} head` : '', info.lead.weight ? `~${info.lead.weight}` : '', info.lead.town, info.lead.wants].filter(Boolean).join(' · ')}</p>}
       {person?.phone && <div className="btn-row"><a className="btn btn-primary btn-sm" href={telHref(person.phone)}>Call {person.name.split(' ')[0]}</a><a className="btn btn-ghost btn-sm" href={smsHref(person.phone)}>Text</a></div>}
-      {info.listing && <p><button type="button" className="linkbtn" onClick={() => setPanel(true)}>Open the listing: seller, buyer, referrer, sale →</button></p>}
+      {info.listing && <div className="btn-row"><Btn small kind="ghost" onClick={() => setPanel(true)}>Open the listing</Btn><Btn small kind="ghost" onClick={() => setMap(true)}>See activity map</Btn></div>}
       <div className="field"><span className="field-l">Move to</span>
         <select className="sel" value={info.idx} onChange={(e) => onMove(Number(e.target.value))}>
           {STEPS.map((s, i) => <option key={s.id} value={i} disabled={i < info.implied}>{s.label}</option>)}
@@ -262,6 +271,7 @@ function CardModal({ card, onClose, onMove }) {
       </div>
       <div className="form-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Close</button>
         <Btn onClick={async () => { await update('pipeline', card.id, { notes }); say('Saved.'); onClose(); }}>Save notes</Btn></div>
+      </div>
     </Modal>
   );
 }

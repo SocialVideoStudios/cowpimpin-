@@ -430,3 +430,6 @@ body.pop-open{overflow:hidden}
 /* merch card: keep the hat logo in view on short (phone) cards */
 .shop-card img[src*="merch-hat"]{object-position:50% 0}
 .buy-only[hidden],.msg-buy[hidden],.msg-other[hidden]{display:none!important}
+
+.page-back{display:inline-flex;align-items:center;height:34px;padding:0 14px;margin-bottom:14px;border-radius:17px;background:rgba(255,255,255,.92);color:#2A1C12;font:700 13px var(--head, sans-serif);letter-spacing:.5px;text-decoration:none;border:1px solid rgba(42,28,18,.15)}
+.page-back:hover{background:#fff}

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 // ---------- formatting ----------
 export const money = (n, cents = false) =>
@@ -60,11 +61,17 @@ export function LinkBtn({ kind = 'primary', small, children, ...rest }) {
   return <a className={`btn btn-${kind}${small ? ' btn-sm' : ''}`} {...rest}>{children}</a>;
 }
 
-export function PageHead({ title, sub, crumb, onCrumb, actions }) {
+// Every page but the Dashboard gets "← Back": to the previous screen, or the Dashboard if there isn't one.
+export function PageHead({ title, sub, actions, back = true }) {
+  const router = useRouter();
+  const goBack = () => {
+    const inApp = typeof document !== 'undefined' && document.referrer.startsWith(location.origin);
+    if (window.history.length > 1 && (inApp || window.history.state)) router.back(); else router.push('/admin');
+  };
   return (
     <header className="page-head">
       <div>
-        {crumb && <button type="button" className="crumb" onClick={onCrumb}>{crumb}</button>}
+        {back && <button type="button" className="crumb back-btn" onClick={goBack}>← Back</button>}
         <h1>{title}</h1>
         {sub && <p className="muted">{sub}</p>}
       </div>

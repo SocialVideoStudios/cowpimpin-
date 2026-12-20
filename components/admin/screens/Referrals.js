@@ -48,7 +48,7 @@ export default function Referrals() {
 
   return (
     <>
-      <PageHead title="Referrals" sub={`People who send Clay buyers or sellers. They get $${FINDERS_FEE} a head once the sale is paid.`}
+      <PageHead title="Referrals" sub={`People who send Clay buyers or sellers. They get $${FINDERS_FEE} a head once the sale is paid. Tap a row to edit it.`}
         actions={<>
           <Btn kind="ghost" disabled={!R.length} onClick={exportAll}>Export</Btn>
           <Btn kind="ghost" onClick={() => setRefEdit({})}>+ Add a referrer</Btn>
@@ -70,9 +70,11 @@ export default function Referrals() {
             { key: 'who', label: 'Referrer', w: '19%', render: (r) => { const p = referrers.get(r.referrer_id); return <TwoLine main={p?.name || '—'} sub={p?.phone ? <a href={telHref(p.phone)} onClick={(e) => e.stopPropagation()}>{p.phone}</a> : null} />; } },
             { key: 'buyer', label: 'Sent', w: '16%', render: (r) => sentWho(r) },
             { key: 'listing', label: 'Cattle', w: '23%', render: (r) => { const l = listings.get(r.listing_id); return l ? <TwoLine main={l.name} sub={l.lot ? `Lot ${l.lot}` : null} /> : <span className="muted small">Listing not set</span>; } },
-            { key: 'pay', label: 'Payout', w: '16%', render: (r) => <TwoLine main={<strong>{money(referralPayout(r))}</strong>} sub={`${r.head || 0} hd × ${money(r.rate || FINDERS_FEE)}`} /> },
+            { key: 'pay', label: 'Payout', w: '16%', render: (r) => (r.head ? <TwoLine main={<strong>{money(referralPayout(r))}</strong>} sub={`${r.head} hd × ${money(r.rate || FINDERS_FEE)}`} /> : <TwoLine main={`${money(r.rate || FINDERS_FEE)}/hd`} sub="when it sells" />) },
             { key: 'status', label: 'Status', w: '14%', render: (r) => <TwoLine main={<Badge kind={STATUS_KIND[r.status]}>{r.status}</Badge>} sub={r.status === 'Paid' ? [r.paid_on && shortDate(r.paid_on), r.check_no && `#${r.check_no}`].filter(Boolean).join(' · ') : null} /> },
-            { key: 'act', label: '', w: '12%', render: (r) => (r.status !== 'Paid'
+            { key: 'act', label: '', w: '12%', render: (r) => (r.status !== 'Paid' && !r.head
+              ? <span className="muted small">Fee set when it sells</span>
+              : r.status !== 'Paid'
               ? <Btn small kind={r.status === 'To pay' ? 'primary' : 'ghost'} onClick={(e) => { e.stopPropagation(); setPaying(r); }}>Mark paid</Btn>
               : <button type="button" className="linkbtn muted-link" onClick={async (e) => { e.stopPropagation(); await update('referrals', r.id, { status: 'To pay', paid_on: null, check_no: null }); say('Marked unpaid.'); }}>Undo</button>) },
           ]} />

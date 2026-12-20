@@ -130,6 +130,10 @@ function Terms() {
     <div className="row">
       <Card className="grow" title="Standard deal terms" right={<span className="muted small">Shown on every deal</span>}>
         <p className="muted">Write these once so nobody has to remember them on the phone.</p>
+        <div className="form-grid">
+          <label className="field half"><span className="field-l">Clay's usual commission, per head ($)</span><input inputMode="decimal" value={t.commission_per_head || ''} placeholder="e.g. 25" disabled={!canEdit} onChange={(e) => setT({ ...t, commission_per_head: e.target.value, commission_pct: e.target.value ? '' : t.commission_pct })} /></label>
+          <label className="field half"><span className="field-l">…or % of the sale</span><input inputMode="decimal" value={t.commission_pct || ''} placeholder="e.g. 3" disabled={!canEdit} onChange={(e) => setT({ ...t, commission_pct: e.target.value, commission_per_head: e.target.value ? '' : t.commission_per_head })} /><small>Fills in on every sale, so seller payouts come out right.</small></label>
+        </div>
         {f('deposit', 'Deposit', '__% at handshake, balance on delivery')}
         {f('weighing', 'Weighing and shrink', 'Pay weight at [where], __% pencil shrink')}
         {f('death_loss', 'Death loss in transit', 'Who covers it until the cattle are unloaded')}

@@ -17,7 +17,7 @@ export default function Money() {
   const toPay = data.referrals.filter((r) => r.status === 'To pay').length;
   return (
     <>
-      <PageHead title="Money" sub="Sales, what Clay made, cattle purchases and marketing spend." />
+      <PageHead title="Money" sub="Sales, what Clay made, what sellers were paid, and marketing spend." />
       {toPay > 0 && (
         <div className="alert">
           <span><strong>{toPay} finder's fee{toPay === 1 ? '' : 's'} to pay.</strong> Referrals and payouts have their own page now.</span>
@@ -38,7 +38,7 @@ function Sales() {
   const closed = data.deals.filter((d) => d.stage === 'Paid' && day(d.closed_on || d.updated_at) >= from);
   const sales = closed.reduce((a, d) => a + dealTotal(d), 0);
   const commission = closed.reduce((a, d) => a + (Number(d.commission) || 0), 0);
-  const purchases = data.purchases.filter((p) => day(p.bought_on) >= from).reduce((a, p) => a + (Number(p.cost) || 0), 0);
+  const purchases = data.purchases.filter((p) => p.seller_paid && day(p.paid_on || p.bought_on) >= from).reduce((a, p) => a + (Number(p.cost) || 0), 0);
   const spendRows = data.spend.filter((s) => day(s.spent_on) >= from);
   const spend = spendRows.reduce((a, s) => a + (Number(s.amount) || 0), 0);
   const fees = closed.reduce((a, d) => a + referralFee(d), 0);
@@ -66,9 +66,9 @@ function Sales() {
       <div className="bar-row"><Chips options={[{ id: 'month', label: 'This month' }, { id: 'year', label: 'This year' }, { id: 'all', label: 'All time' }]} value={period} onChange={setPeriod} /><Btn onClick={() => setEdit({})}>+ Log marketing spend</Btn></div>
       <section className="stats4">
         <Stat label="Sales in" value={money(sales)} sub={`${closed.length} closed deal${closed.length === 1 ? '' : 's'}`} tone="green" />
-        <Stat label="Cattle purchases" value={money(purchases)} sub="paid to sellers" />
+        <Stat label="Paid to sellers" value={money(purchases)} sub="sale minus commission" />
         <Stat label="Marketing spend" value={money(spend)} sub={`${spendRows.length} entr${spendRows.length === 1 ? 'y' : 'ies'}`} />
-        <Stat label="Clay made" value={money(made)} sub={unknown ? `${unknown} deal${unknown === 1 ? '' : 's'} missing commission or cost` : fees ? `after ${money(fees)} in finder's fees` : 'after costs and fees'} tone="rust" />
+        <Stat label="Clay made" value={money(made)} sub={unknown ? `${unknown} sale${unknown === 1 ? '' : 's'} missing Clay's commission` : fees ? `after ${money(fees)} in finder's fees` : 'after costs and fees'} tone="rust" />
       </section>
       <Card pad={false} title="Sales" right={<span className="muted small">Who bought what, and for how much</span>}>
         <Table minWidth={760} rows={salesRows}

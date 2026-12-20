@@ -4,7 +4,7 @@ import { useAdmin, monthStart, byId, listingOrder, leadMatches } from '../store'
 import { needsHySold } from './Deals';
 import ListingPanel, { listingSale } from '../listing-panel';
 import AddBuyer from '../add-buyer';
-import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago } from '../ui';
+import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, telHref } from '../ui';
 import { StatusPicker, copyListingLink, HY_MANAGE } from '../shared';
 import { LEAD_FIELDS } from '../forms';
 
@@ -24,9 +24,10 @@ export default function Dashboard() {
   const noSale = L.filter((l) => l.status === 'Sold' && !l.hy_history && !listingSale(l, data) && String(l.sold_date || '') >= monthStart());
   const hyUnsold = [...new Map(data.deals.map((d) => needsHySold(d, byListing)).filter(Boolean).map((l) => [l.id, l])).values()];
   const toCall = [
-    ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, name: t.person, why: t.kind || 'Follow-up', note: t.reason, at: t.created_at })),
-    ...data.leads.filter((l) => l.status === 'New').map((l) => { const m = leadMatches(l, L); return { key: `l${l.id}`, name: l.name, why: l.kind === 'Seller' ? 'Seller lead' : 'New lead', note: [l.wants, l.source].filter(Boolean).join(' · '), match: m.length ? m.map((x) => x.name).join(', ') : '', at: l.created_at }; }),
+    ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, name: t.person, phone: t.phone, href: '/admin/buyers', why: t.kind || 'Follow-up', note: t.reason, at: t.created_at })),
+    ...data.leads.filter((l) => l.status === 'New').map((l) => { const m = leadMatches(l, L); return { key: `l${l.id}`, name: l.name, phone: l.phone || l.referrer_phone, href: '/admin/leads', why: l.kind === 'Seller' ? 'Seller lead' : 'New lead', note: [l.wants, l.source].filter(Boolean).join(' · '), match: m.length ? m.map((x) => x.name).join(', ') : '', at: l.created_at }; }),
   ];
+  const newLeads = data.leads.filter((l) => l.status === 'New').length;
   const waitingPrice = data.tasks.filter((t) => !t.done && t.kind === 'Wants a price').length;
 
   const shown = L.filter((l) => (filter === 'All' || (filter === 'For sale' ? l.status !== 'Sold' : l.status === filter)) && (!q || `${l.name} ${l.details || ''} ${l.category || ''}`.toLowerCase().includes(q.toLowerCase())));
@@ -46,7 +47,7 @@ export default function Dashboard() {
   const first = user.name.split(/\s+/)[0];
   return (
     <>
-      <PageHead title={`Mornin', ${first}`} sub="Here's what's on the books today."
+      <PageHead back={false} title={`Mornin', ${first}`} sub="Here's what's on the books today."
         actions={<>
           <input type="search" className="search" placeholder="Search listings…" aria-label="Search listings" value={q} onChange={(e) => setQ(e.target.value)} />
           <Btn kind="ghost" onClick={() => setAddBuyer(true)}>+ Add a buyer</Btn><Btn onClick={() => setLogLead(true)}>+ Add a lead</Btn>
@@ -56,7 +57,7 @@ export default function Dashboard() {
         <Stat label="Available" value={L.filter((l) => l.status === 'Available').length} sub="groups live" tone="green" />
         <Stat label="Pending" value={L.filter((l) => l.status === 'Pending').length} sub="awaiting delivery" tone="amber" />
         <Stat label="Sold this month" value={sold.length} sub={`${sold.reduce((a, l) => a + (Number(l.head) || 0), 0)} head`} />
-        <Stat label="Buyers to call" value={toCall.length} sub={waitingPrice ? `${waitingPrice} waiting on a price` : 'call list'} tone="rust" />
+        <Stat label="To call today" value={toCall.length} sub={[newLeads ? `${newLeads} new lead${newLeads === 1 ? '' : 's'}` : '', waitingPrice ? `${waitingPrice} want a price` : ''].filter(Boolean).join(' · ') || 'call list'} tone="rust" />
       </section>
 
       {noSale.length > 0 && (
@@ -102,18 +103,20 @@ export default function Dashboard() {
           {shown.length > 8 && <div className="card-foot"><button type="button" className="linkbtn" onClick={() => go('/admin/listings')}>See all {shown.length} listings →</button></div>}
         </Card>
 
-        <Card className="narrow call-first" pad={false} title="To call today" right={<button type="button" className="linkbtn" onClick={() => go('/admin/buyers')}>See all{toCall.length ? ` ${toCall.length}` : ''}</button>}>
+        <Card className="narrow call-first" pad={false} title="To call today" right={<span className="head-links"><button type="button" className="linkbtn" onClick={() => go('/admin/leads')}>Leads</button><button type="button" className="linkbtn" onClick={() => go('/admin/buyers')}>Buyers</button></span>}>
           {toCall.length ? (
             <ul className="list">
-              {toCall.slice(0, 4).map((c) => (
+              {toCall.slice(0, 6).map((c) => (
                 <li key={c.key} className="list-item">
-                  <div className="li-top"><strong>{c.name}</strong><Badge kind={c.why === 'Match' ? 'rust' : c.why === 'Wants a price' ? 'amber' : c.why === 'New lead' ? 'blue' : c.why === 'Seller lead' ? 'purple' : 'gray'}>{c.why}</Badge></div>
+                  <div className="li-top"><button type="button" className="lead-name" onClick={() => go(c.href)}>{c.name}</button><Badge kind={c.why === 'Match' ? 'rust' : c.why === 'Wants a price' ? 'amber' : c.why === 'New lead' ? 'blue' : c.why === 'Seller lead' ? 'purple' : 'gray'}>{c.why}</Badge></div>
                   <span className="muted small">{c.note || ago(c.at)}</span>
                   {c.match && <span className="match-hint">Matches: {c.match}</span>}
+                  {c.phone && <a className="small call-link" href={telHref(c.phone)}>Call {c.phone}</a>}
                 </li>
               ))}
             </ul>
           ) : <Empty title="Nobody to call right now.">New leads and buyer matches show up here.</Empty>}
+          {toCall.length > 6 && <div className="card-foot muted small">+ {toCall.length - 6} more on Leads and Buyers</div>}
         </Card>
       </div>
 

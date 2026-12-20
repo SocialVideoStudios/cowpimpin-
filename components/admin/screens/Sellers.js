@@ -1,22 +1,74 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, byId, monthStart } from '../store';
+import { useAdmin, byId, monthStart, dealTotal } from '../store';
 import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, money, shortDate, today, copyText, ago, telHref } from '../ui';
 import { HY_MANAGE } from '../shared';
 import { SELLER_FIELDS, purchaseFields } from '../forms';
 
+// What each seller is owed: the sale total minus Clay's commission. A payment is kept as a
+// "purchases" record on the listing, which is also how the Pipeline knows the seller is paid.
+export function sellerPayouts(data) {
+  const rows = [];
+  const seen = new Set();
+  for (const d of data.deals) {
+    const l = data.listings.find((x) => x.id === d.listing_id);
+    const sellerId = l?.seller_id || data.pipeline.find((c) => c.listing_id === l?.id)?.seller_id;
+    if (!l || !sellerId) continue;
+    const total = dealTotal(d) || 0;
+    const commission = Number(d.commission) || 0;
+    const rec = data.purchases.find((p) => p.listing_id === l.id);
+    if (rec) seen.add(rec.id);
+    rows.push({ key: `d${d.id}`, deal: d, listing: l, sellerId, total, commission, owed: rec ? Number(rec.cost) || total - commission : total - commission, rec, paid: !!rec?.seller_paid, paidOn: rec?.paid_on });
+  }
+  for (const p of data.purchases) {
+    if (seen.has(p.id)) continue;
+    rows.push({ key: `p${p.id}`, deal: null, listing: data.listings.find((x) => x.id === p.listing_id) || null, sellerId: p.seller_id, total: null, commission: null, owed: Number(p.cost) || 0, rec: p, paid: !!p.seller_paid, paidOn: p.paid_on, label: p.description });
+  }
+  return rows;
+}
+
+// "Pay the seller": amount (sale minus commission), date and check number.
+export function PaySeller({ row, onClose, onPaid }) {
+  const { data, create, update, say } = useAdmin();
+  const seller = data.sellers.find((x) => x.id === row.sellerId);
+  const [amount, setAmount] = useState(String(Math.round(row.owed * 100) / 100));
+  const [paidOn, setPaidOn] = useState(today());
+  const [check, setCheck] = useState('');
+  async function save() {
+    const cost = Number(String(amount).replace(/[$,]/g, '')) || 0;
+    const body = { seller_paid: true, paid_on: paidOn || today(), cost, notes: check ? `Check #${check}` : (row.rec?.notes || null) };
+    if (row.rec) await update('purchases', row.rec.id, body);
+    else await create('purchases', { ...body, seller_id: row.sellerId, listing_id: row.listing?.id || null, description: row.listing?.name || 'Cattle', head: row.deal?.head || row.listing?.head || null, bought_on: paidOn || today() });
+    say(`Marked ${seller?.name || 'the seller'} paid ${money(cost)}.`); onPaid?.(); onClose();
+  }
+  return (
+    <Modal title={`Pay ${seller?.name || 'the seller'}`} onClose={onClose}>
+      <p className="muted small">{row.listing?.name || row.label}</p>
+      {row.total ? <p className="sale-total">Sold for <strong>{money(row.total)}</strong> − Clay's commission <strong>{money(row.commission)}</strong> = <strong>{money(row.total - row.commission)}</strong></p> : null}
+      {row.deal && !row.commission && <p className="note">No commission is on this deal yet. Fix the amount below, or add Clay's commission on the deal.</p>}
+      <div className="form-grid">
+        <label className="field half"><span className="field-l">Amount paid to the seller</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <label className="field half"><span className="field-l">Paid on</span><input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></label>
+        <label className="field half"><span className="field-l">Check # (optional)</span><input value={check} onChange={(e) => setCheck(e.target.value)} /></label>
+      </div>
+      <div className="form-actions"><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><Btn onClick={save}>Mark paid</Btn></div>
+    </Modal>
+  );
+}
+
 export default function Sellers() {
-  const { data, create, update, remove, say } = useAdmin();
+  const { data, create, update, remove, say, go } = useAdmin();
   const [sellerEdit, setSellerEdit] = useState(null);
   const [purchaseEdit, setPurchaseEdit] = useState(null);
+  const [paying, setPaying] = useState(null);
+  const [show, setShow] = useState('Owed');
   const sellers = byId(data.sellers);
-  const P = data.purchases;
-  const owed = P.filter((p) => !p.seller_paid);
+  const rows = sellerPayouts(data);
+  const owed = rows.filter((r) => !r.paid);
   const ms = monthStart();
-  const paidMonth = P.filter((p) => p.seller_paid && p.paid_on && String(p.paid_on).slice(0, 10) >= ms);
-  const boughtMonth = P.filter((p) => p.bought_on && String(p.bought_on).slice(0, 10) >= ms);
-  const nextDue = owed.map((p) => p.due_on).filter(Boolean).sort()[0];
-  const listings = byId(data.listings);
+  const paidMonth = rows.filter((r) => r.paid && r.paidOn && String(r.paidOn).slice(0, 10) >= ms);
+  const sellingNow = data.listings.filter((l) => l.seller_id && l.status !== 'Sold' && !l.hy_removed);
+  const shown = rows.filter((r) => show === 'All' || (show === 'Owed' ? !r.paid : r.paid));
   const newSellerLeads = data.leads.filter((l) => l.kind === 'Seller' && l.status === 'New').length;
 
   async function copyLink() {
@@ -26,11 +78,10 @@ export default function Sellers() {
 
   return (
     <>
-      <PageHead title="Sellers" sub="Clay's sellers: whose cattle he's selling, what came in, and who's been paid."
+      <PageHead title="Sellers" sub="Clay's seller clients: their cattle, what sold, and what they're owed."
         actions={<>
           <Btn kind="ghost" onClick={copyLink}>Copy seller form link</Btn>
-          <Btn kind="ghost" onClick={() => setSellerEdit({})}>+ Add a seller</Btn>
-          <Btn onClick={() => setPurchaseEdit({})}>+ Record a purchase</Btn>
+          <Btn onClick={() => setSellerEdit({})}>+ Add a seller</Btn>
         </>} />
 
       {newSellerLeads > 0 && (
@@ -38,22 +89,23 @@ export default function Sellers() {
       )}
 
       <section className="stats3">
-        <Stat label="Owed to sellers" value={money(owed.reduce((a, p) => a + (Number(p.cost) || 0), 0))} sub={owed.length ? `${new Set(owed.map((p) => p.seller_id)).size} seller(s)${nextDue ? ` · next due ${shortDate(nextDue)}` : ''}` : 'all paid'} tone={owed.length ? 'rust' : undefined} />
-        <Stat label="Paid this month" value={money(paidMonth.reduce((a, p) => a + (Number(p.cost) || 0), 0))} sub={`${paidMonth.length} payment(s)`} />
-        <Stat label="Bought this month" value={`${boughtMonth.reduce((a, p) => a + (Number(p.head) || 0), 0)} hd`} sub={`${boughtMonth.length} group(s)`} />
+        <Stat label="Owed to sellers" value={money(owed.reduce((a, r) => a + r.owed, 0))} sub={owed.length ? `${new Set(owed.map((r) => r.sellerId)).size} seller(s) · sale minus commission` : 'all paid'} tone={owed.length ? 'rust' : undefined} />
+        <Stat label="Paid this month" value={money(paidMonth.reduce((a, r) => a + r.owed, 0))} sub={`${paidMonth.length} payment(s)`} />
+        <Stat label="Selling now" value={sellingNow.length} sub={`group${sellingNow.length === 1 ? '' : 's'} listed for sellers`} />
       </section>
 
-      <Card pad={false} title="Purchases from sellers" right={<span className="muted small">What Clay bought, and whether the seller is paid</span>}>
-        <Table minWidth={860} rows={P} onRow={(p) => setPurchaseEdit(p)}
-          empty={<Empty title={data.sellers.length ? 'No purchases recorded yet.' : 'No sellers yet.'} action={<Btn onClick={() => setPurchaseEdit({})}>+ Record a purchase</Btn>}>Record what Clay buys so it ties to the sale later.</Empty>}
+      <Card pad={false} title="Seller payouts" right={<div className="chips">{['Owed', 'Paid', 'All'].map((k) => <button key={k} type="button" className={`chip${show === k ? ' on' : ''}`} aria-pressed={show === k} onClick={() => setShow(k)}>{k}</button>)}</div>}>
+        <Table minWidth={860} rows={shown} onRow={(r) => (r.paid ? r.rec && setPurchaseEdit(r.rec) : setPaying(r))}
+          empty={<Empty title={show === 'Owed' ? 'Nobody is owed right now.' : 'Nothing here yet.'}>When a seller's cattle sell, what they're owed shows up here.</Empty>}
           cols={[
-            { key: 's', label: 'Seller', w: '17%', render: (p) => { const s = sellers.get(p.seller_id); return <TwoLine main={s ? <button type="button" className="linkbtn ink" onClick={() => setSellerEdit(s)}>{s.name}</button> : '—'} sub={s?.town} />; } },
-            { key: 'description', label: 'Cattle bought', w: '25%', render: (p) => <TwoLine main={p.description} sub={p.listing_id ? `Listed as ${listings.get(p.listing_id)?.name || 'a listing'}` : null} /> },
-            { key: 'head', label: 'Head', w: '7%' },
-            { key: 'cost', label: 'Clay paid', w: '12%', render: (p) => money(p.cost) },
-            { key: 'bought_on', label: 'Bought', w: '10%', render: (p) => shortDate(p.bought_on) },
-            { key: 'paid', label: 'Seller paid', w: '15%', render: (p) => (p.seller_paid ? <Badge kind="green">Paid {shortDate(p.paid_on)}</Badge> : <Badge kind="rust">{p.due_on ? `Due ${shortDate(p.due_on)}` : 'Not paid'}</Badge>) },
-            { key: 'a', label: '', w: '14%', render: (p) => (!p.seller_paid ? <Btn small kind="ghost" onClick={async () => { await update('purchases', p.id, { seller_paid: true, paid_on: today() }); say('Marked the seller as paid.'); }}>Mark paid</Btn> : null) },
+            { key: 's', label: 'Seller', w: '18%', render: (r) => { const x = sellers.get(r.sellerId); return <TwoLine main={x?.name || '—'} sub={x?.town} />; } },
+            { key: 'c', label: 'Cattle', w: '26%', render: (r) => <TwoLine main={r.listing?.name || r.label || '—'} sub={r.deal ? `Sold ${shortDate(r.deal.closed_on || r.deal.created_at)}` : null} /> },
+            { key: 't', label: 'Sold for', w: '12%', render: (r) => (r.total ? money(r.total) : '—') },
+            { key: 'm', label: 'Commission', w: '11%', render: (r) => (r.deal ? (r.commission ? money(r.commission) : <span className="warn-text small">Not set</span>) : '—') },
+            { key: 'o', label: 'Seller gets', w: '12%', render: (r) => <strong>{money(r.owed)}</strong> },
+            { key: 'st', label: '', w: '21%', render: (r) => (r.paid
+              ? <Badge kind="green">Paid {shortDate(r.paidOn)}</Badge>
+              : <span className="btn-row"><Btn small kind={r.deal?.stage === 'Paid' ? 'primary' : 'ghost'} onClick={(e) => { e.stopPropagation(); setPaying(r); }}>Pay seller</Btn>{r.deal && r.deal.stage !== 'Paid' && <span className="muted small">Buyer hasn't paid</span>}</span>) },
           ]} />
       </Card>
 
@@ -61,7 +113,7 @@ export default function Sellers() {
         <Card pad={false} title="All sellers" right={<span className="muted small">Tap a seller to edit</span>}>
           <Table minWidth={620} rows={[...data.sellers].sort((a, b) => a.name.localeCompare(b.name))} onRow={(x) => setSellerEdit(x)}
             cols={[
-              { key: 'name', label: 'Seller', w: '30%', render: (x) => { const n = P.filter((p) => p.seller_id === x.id).length; return <TwoLine main={x.name} sub={[x.town, n ? `bought from ${n}×` : ''].filter(Boolean).join(' · ')} />; } },
+              { key: 'name', label: 'Seller', w: '30%', render: (x) => <TwoLine main={x.name} sub={x.town} /> },
               { key: 'phone', label: 'Phone', w: '20%', render: (x) => (x.phone ? <a href={telHref(x.phone)} onClick={(e) => e.stopPropagation()}>{x.phone}</a> : '—') },
               { key: 'sell_months', label: 'Usually sells', w: '25%', render: (x) => x.sell_months || <span className="muted small">Not set</span> },
               { key: 'l', label: 'Their listings', w: '25%', render: (x) => { const ls = data.listings.filter((l) => l.seller_id === x.id); return ls.length ? <TwoLine main={`${ls.length} listing${ls.length > 1 ? 's' : ''}`} sub={ls.slice(0, 2).map((l) => l.name).join(', ')} /> : <span className="muted small">None yet</span>; } },
@@ -69,18 +121,19 @@ export default function Sellers() {
         </Card>
       )}
 
+      {paying && <PaySeller row={paying} onClose={() => setPaying(null)} />}
       {sellerEdit && (
         <Modal title={sellerEdit.id ? 'Edit seller' : 'Add a seller'} onClose={() => setSellerEdit(null)}>
           <RecordForm fields={SELLER_FIELDS} initial={sellerEdit} onCancel={() => setSellerEdit(null)} submitLabel="Save seller"
-            danger={sellerEdit.id ? <Btn kind="danger" onClick={async () => { if (confirm('Delete this seller? Their purchases stay.')) { await remove('sellers', sellerEdit.id); setSellerEdit(null); } }}>Delete</Btn> : null}
+            danger={sellerEdit.id ? <Btn kind="danger" onClick={async () => { if (confirm('Delete this seller? Their payment records stay.')) { await remove('sellers', sellerEdit.id); setSellerEdit(null); } }}>Delete</Btn> : null}
             onSubmit={async (v) => { if (sellerEdit.id) await update('sellers', sellerEdit.id, v); else await create('sellers', v); say('Seller saved.'); setSellerEdit(null); }} />
         </Modal>
       )}
       {purchaseEdit && (
-        <Modal title={purchaseEdit.id ? 'Edit purchase' : 'Record a purchase'} onClose={() => setPurchaseEdit(null)} wide>
-          <RecordForm fields={[...purchaseFields(data.sellers, data.listings), { k: 'paid_on', label: 'Paid on', type: 'date', half: true }]} initial={purchaseEdit.id ? purchaseEdit : { bought_on: today() }} onCancel={() => setPurchaseEdit(null)} submitLabel="Save purchase"
-            danger={purchaseEdit.id ? <Btn kind="danger" onClick={async () => { if (confirm('Delete this purchase?')) { await remove('purchases', purchaseEdit.id); setPurchaseEdit(null); } }}>Delete</Btn> : null}
-            onSubmit={async (v) => { if (purchaseEdit.id) await update('purchases', purchaseEdit.id, v); else await create('purchases', v); say('Purchase saved.'); setPurchaseEdit(null); }} />
+        <Modal title={purchaseEdit.id ? 'Edit payment' : 'Record a payment'} onClose={() => setPurchaseEdit(null)} wide>
+          <RecordForm fields={[...purchaseFields(data.sellers, data.listings), { k: 'paid_on', label: 'Paid on', type: 'date', half: true }]} initial={purchaseEdit.id ? purchaseEdit : { bought_on: today() }} onCancel={() => setPurchaseEdit(null)} submitLabel="Save"
+            danger={purchaseEdit.id ? <Btn kind="danger" onClick={async () => { if (confirm('Delete this payment record?')) { await remove('purchases', purchaseEdit.id); setPurchaseEdit(null); } }}>Delete</Btn> : null}
+            onSubmit={async (v) => { if (purchaseEdit.id) await update('purchases', purchaseEdit.id, v); else await create('purchases', v); say('Saved.'); setPurchaseEdit(null); }} />
         </Modal>
       )}
     </>

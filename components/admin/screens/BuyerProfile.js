@@ -43,7 +43,7 @@ export default function BuyerProfile({ id }) {
 
   return (
     <>
-      <PageHead crumb="← Buyers" onCrumb={() => go('/admin/buyers?tab=wish')} title={b.name}
+      <PageHead title={b.name}
         sub={<>{[b.buyer_type ? `${b.buyer_type} buyer` : null, b.operation, b.town, b.phone, b.contact_pref ? `prefers ${b.contact_pref.toLowerCase()}${b.best_time ? `, ${b.best_time.toLowerCase()}` : ''}` : null].filter(Boolean).join(' · ')}{Number(b.rating) ? <span className="stars"> {'★'.repeat(Number(b.rating))}</span> : null}{b.status !== 'Active' && b.status ? <> <Badge kind={b.status === 'Paused' ? 'amber' : 'gray'}>{b.status}{b.status === 'Paused' && b.paused_until ? ` until ${shortDate(b.paused_until)}` : ''}</Badge></> : null}{b.no_texts ? <> <Badge kind="rust">No texts</Badge></> : null}</>}
         actions={<>
           <Btn kind="ghost" onClick={() => setEditing(true)}>Edit</Btn>

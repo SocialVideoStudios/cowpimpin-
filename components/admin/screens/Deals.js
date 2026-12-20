@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useAdmin, byId, STAGES, dealTotal, referralFee, dealProfit } from '../store';
+import { useAdmin, byId, dealTotal, referralFee, dealProfit } from '../store';
 import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Field, money, shortDate, today, smsHref, downloadCsv } from '../ui';
 import { HY_MANAGE } from '../shared';
 import { dealFields, loadFields } from '../forms';
@@ -12,7 +12,6 @@ export const needsHySold = (d, listings) => {
   return l && l.hy_id && !l.hy_sold && !l.hy_removed ? l : null;
 };
 
-const STAGE_DOT = { Offer: '#8A7B6E', Deposit: '#C08A1E', Paperwork: '#24518A', Shipped: '#5B3489', Paid: '#2F6B3A' };
 
 export default function Deals() {
   const { data } = useAdmin();
@@ -23,11 +22,11 @@ export default function Deals() {
   const upcoming = data.loads.filter((l) => l.status !== 'Delivered').length;
   return (
     <>
-      <PageHead title="Deals" sub="Every sale from handshake to paid. Nothing stalls in between." actions={<>
+      <PageHead title="Deals" sub="Every sale: who bought, for how much, and where it stands. Move them along on the Pipeline." actions={<>
         <Btn kind="ghost" disabled={!data.deals.length} onClick={() => exportDeals(data)}>Export</Btn>
         <Btn onClick={() => setEdit({})}>+ Start a deal</Btn>
       </>} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'board', label: 'Board' }, { id: 'deliveries', label: 'Deliveries', count: upcoming ? `${upcoming} coming up` : '' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'board', label: 'Sales' }, { id: 'deliveries', label: 'Deliveries', count: upcoming ? `${upcoming} coming up` : '' }]} />
       {tab === 'board' ? <Board onOpen={setEdit} /> : <Deliveries preset={loadFor} onPresetUsed={() => setLoadFor(null)} />}
       {edit && <DealEditor deal={edit.id ? edit : null} onClose={() => setEdit(null)}
         onScheduleLoad={(prefill) => { setEdit(null); setLoadFor(prefill); setTab('deliveries'); }} />}
@@ -36,35 +35,26 @@ export default function Deals() {
 }
 
 function Board({ onOpen }) {
-  const { data } = useAdmin();
+  const { data, go } = useAdmin();
   const buyers = byId(data.buyers);
   const listings = byId(data.listings);
-  if (!data.deals.length) return <Card><Empty title="No deals yet." action={<Btn onClick={() => onOpen({})}>+ Start a deal</Btn>}>Start a deal when a buyer says yes. Track deposit, papers, shipping and payment here.</Empty></Card>;
+  const [show, setShow] = useState(data.deals.some((d) => d.stage !== 'Paid') ? 'Open' : 'All');
+  const rows = data.deals.filter((d) => show === 'All' || (show === 'Open' ? d.stage !== 'Paid' : d.stage === 'Paid'));
+  if (!data.deals.length) return <Card><Empty title="No deals yet." action={<Btn onClick={() => onOpen({})}>+ Start a deal</Btn>}>Record a sale from a listing (Cattle sold on the Pipeline) or start one here.</Empty></Card>;
   return (
-    <section className="board" aria-label="Deal stages">
-      {STAGES.map((s) => {
-        const list = data.deals.filter((d) => d.stage === s);
-        return (
-          <div key={s} className="board-col">
-            <div className="board-head"><span className="dot" style={{ background: STAGE_DOT[s] }} />{s}<span className="board-n">{list.length}</span></div>
-            {list.length ? list.map((d) => {
-              const papers = Array.isArray(d.papers) ? d.papers : [];
-              const done = papers.filter((p) => p.done).length;
-              return (
-                <button key={d.id} type="button" className="deal-card" onClick={() => onOpen(d)}>
-                  <strong>{d.title}</strong>
-                  <span className="muted small">{[buyers.get(d.buyer_id)?.name, d.head ? `${d.head} hd` : ''].filter(Boolean).join(' · ') || '—'}</span>
-                  <span className="deal-amt">{d.price ? money(dealTotal(d)) : 'No price yet'}</span>
-                  {s === 'Deposit' && !d.deposit_paid && d.deposit_due && <Badge kind="amber">Deposit due {shortDate(d.deposit_due)}</Badge>}
-                  {s === 'Paperwork' && papers.length > 0 && <span className="muted small">{done} of {papers.length} papers in</span>}
-                  {needsHySold(d, listings) && <Badge kind="rust">Still for sale on HerdYard</Badge>}
-                </button>
-              );
-            }) : <div className="board-empty">{s === 'Paid' ? 'Closed deals land here.' : 'None'}</div>}
-          </div>
-        );
-      })}
-    </section>
+    <Card pad={false} title="Sales" right={<div className="chips">{['Open', 'Paid', 'All'].map((k) => <button key={k} type="button" className={`chip${show === k ? ' on' : ''}`} aria-pressed={show === k} onClick={() => setShow(k)}>{k === 'Open' ? 'Not paid yet' : k}</button>)}</div>}>
+      <Table minWidth={820} rows={rows} onRow={(d) => onOpen(d)}
+        empty={<Empty title={show === 'Open' ? 'Every sale is paid.' : 'Nothing here.'}>{show === 'Open' ? 'Nice. Paid deals are under Paid.' : 'Try another filter.'}</Empty>}
+        cols={[
+          { key: 'title', label: 'Deal', w: '30%', render: (d) => <TwoLine main={d.title} sub={listings.get(d.listing_id)?.lot ? `Lot ${listings.get(d.listing_id).lot}` : ''} /> },
+          { key: 'buyer', label: 'Buyer', w: '18%', render: (d) => buyers.get(d.buyer_id)?.name || <span className="muted small">Not set</span> },
+          { key: 'head', label: 'Head', w: '8%', render: (d) => d.head || '—' },
+          { key: 'total', label: 'Total', w: '14%', render: (d) => (d.price ? money(dealTotal(d)) : <span className="muted small">No price yet</span>) },
+          { key: 'stage', label: 'Stage', w: '16%', render: (d) => <><Badge kind={d.stage === 'Paid' ? 'green' : d.stage === 'Offer' ? 'gray' : 'amber'}>{d.stage === 'Paid' ? 'Buyer paid' : d.stage === 'Offer' ? 'Offer' : d.stage === 'Deposit' ? (d.deposit_paid ? 'Deposit in' : 'Deposit due') : d.stage}</Badge>{needsHySold(d, listings) && <span className="muted small block">Still for sale on HerdYard</span>}</> },
+          { key: 'when', label: 'Date', w: '14%', render: (d) => shortDate(d.closed_on || d.created_at) },
+        ]} />
+      <div className="card-foot"><button type="button" className="linkbtn" onClick={() => go('/admin/pipeline')}>See where each one stands on the Pipeline →</button></div>
+    </Card>
   );
 }
 

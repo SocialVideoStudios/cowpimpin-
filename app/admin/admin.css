@@ -483,3 +483,26 @@ button.quick:disabled{opacity:.7;cursor:default}
 .pl-chip span{font-size:11.5px;background:#F1EBE2;border-radius:9px;padding:0 6px}
 .pl-chip.has{color:var(--ink);border-color:#BFB2A0}
 .pl-chip.has span{background:var(--ink);color:#fff}
+
+.back-btn{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 12px 0 10px;margin-bottom:10px;border:1px solid #DDD5C9;border-radius:16px;background:#fff;color:var(--ink);font:700 13px var(--head)}
+.back-btn:hover{border-color:var(--ink)}
+
+.head-links{display:flex;gap:14px}
+.call-link{font-weight:700;color:var(--rust-dk,#9A3F1C)}
+@media (max-width:640px){.page-head .page-actions{width:100%}.page-head .page-actions .search{flex:1 1 100%;width:100%}}
+
+/* activity map */
+.am-wrap{background:#FBF8F3;border:1px solid #EDE5D9;border-radius:14px;padding:6px;margin:10px 0 18px;overflow-x:auto}
+.am-svg{display:block;width:100%;height:auto;max-height:78vh}
+.am-h{font:800 15px var(--head);margin:0 0 8px}
+.am-time{list-style:none;margin:0;padding:0;border-left:2px solid #E2D9CC}
+.am-time li{position:relative;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:6px 0 6px 16px}
+.am-time li::before{content:"";position:absolute;left:-6px;top:12px;width:10px;height:10px;border-radius:50%;background:#B4532A;border:2px solid #fff}
+.am-when{font:700 12.5px var(--head);color:var(--muted);min-width:56px}
+.am-what{font-weight:600}
+@media (max-width:700px){.am-svg{max-height:none}.am-wrap{padding:2px}}
+
+.cm-body{display:flex;flex-direction:column;gap:14px}
+.cm-body p{margin:0}
+.cm-body .field{margin:0}
+.who-v .block{display:block;padding:1px 0}

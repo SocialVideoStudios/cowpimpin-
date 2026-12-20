@@ -8,6 +8,7 @@ import { Modal, Badge, Btn, money, shortDate, today, telHref } from './ui';
 import { HY_MANAGE } from './shared';
 import BuyerPicker from './buyer-picker';
 import SellerPicker from './seller-picker';
+import ActivityMap from './activity-map';
 
 const INTEREST = ['Interested', 'Wants a price', 'Passed', 'No answer'];
 const INTEREST_KIND = { Interested: 'green', 'Wants a price': 'amber', Passed: 'gray', 'No answer': 'gray' };
@@ -31,6 +32,7 @@ export default function ListingPanel({ listing, onClose, startView = 'main' }) {
   if (view === 'sell') return <RecordSale l={l} onClose={onClose} onBack={() => setView('main')} />;
   if (view === 'send') return <SendToBuyers l={l} onClose={onClose} onBack={() => setView('main')} />;
   if (view === 'hold') return <HoldForm l={l} onClose={onClose} onBack={() => setView('main')} />;
+  if (view === 'map') return <ActivityMap listing={l} onClose={() => setView('main')} />;
 
   async function setStatus(s) {
     if (s === l.status) return;
@@ -64,7 +66,7 @@ export default function ListingPanel({ listing, onClose, startView = 'main' }) {
           </div>
         </section>
 
-        <PeopleBox l={l} sale={sale} buyers={buyers} onRecord={() => setView('sell')} />
+        <PeopleBox l={l} sale={sale} buyers={buyers} onRecord={() => setView('sell')} onMap={() => setView('map')} />
         {l.status === 'Sold' && !sale && !l.hy_history && <SaleBox l={l} sale={sale} buyers={buyers} onRecord={() => setView('sell')} />}
 
         {l.status !== 'Sold' && <HoldBox l={l} buyers={buyers} onHold={() => setView('hold')} />}
@@ -219,11 +221,16 @@ function RecordSale({ l, onClose, onBack }) {
     buyer_id: l.hold_buyer_id ? String(l.hold_buyer_id) : '', head: l.head || '', priced_by: /pair/i.test(l.price_unit || '') ? 'Per pair' : 'Per head',
     price: per || '', closed_on: today(), paid: true, deposit: '', commission: '', referrer: '',
   });
+  // Clay's usual commission (Settings → Deal terms) fills in until someone types their own.
+  const usual = (n) => { const t = settings.deal_terms || {}; const ph = Number(t.commission_per_head) || 0; const pct = Number(t.commission_pct) || 0; const head = Number(n.head) || 0; const price = Number(String(n.price).replace(/[$,]/g, '')) || 0; const c = ph ? ph * head : pct ? Math.round(price * head * pct) / 100 : 0; return c ? String(c) : ''; };
+  useEffect(() => { setV((p) => (p.commission === '' && !p.comTouched && usual(p) ? { ...p, commission: usual(p), autoCom: usual(p) } : p)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const buyers = [...data.buyers].sort((a, b) => a.name.localeCompare(b.name));
   const set = (k) => (e) => setV((p) => {
     const n = { ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value };
+    if (k === 'commission') n.comTouched = true;
+    if ((k === 'head' || k === 'price') && !p.comTouched) { n.commission = usual(n); n.autoCom = n.commission; }
     if (k === 'buyer_id') { // whoever sent this buyer gets the finder's fee
       const b = data.buyers.find((x) => String(x.id) === String(n.buyer_id));
       if (!p.referrer || p.referrer === p.autoRef) {
@@ -275,7 +282,7 @@ function RecordSale({ l, onClose, onBack }) {
           <label className="field half"><span className="field-l">Sold for ($) *</span><input inputMode="decimal" value={v.price} onChange={set('price')} placeholder="2,450" /></label>
           <label className="field half"><span className="field-l">Date</span><input type="date" value={v.closed_on} onChange={set('closed_on')} /></label>
           <label className="field half"><span className="field-l">Referred by</span><input value={v.referrer} onChange={set('referrer')} placeholder="Name, or leave blank" list="referrer-names" /><datalist id="referrer-names">{data.referrers.map((p) => <option key={p.id} value={p.name} />)}</datalist><small>{v.referrer ? `${v.referrer} gets $50 a head when it's paid.` : 'Whoever sent this buyer gets $50 a head.'}</small></label>
-          <label className="field half"><span className="field-l">Clay's commission ($)</span><input inputMode="decimal" value={v.commission} onChange={set('commission')} placeholder="If brokering" /><small>What Clay earns on it. Leave blank if he bought and resold them.</small></label>
+          <label className="field half"><span className="field-l">Clay's commission ($)</span><input inputMode="decimal" value={v.commission} onChange={set('commission')} placeholder="What Clay earns" /><small>{v.autoCom && v.commission === v.autoCom ? 'Filled from Clay’s usual commission. Change it if this one is different.' : 'Sets what the seller gets: sale minus commission.'}</small></label>
           <label className="field half check"><input type="checkbox" checked={v.paid} onChange={set('paid')} /><span>Paid in full<small>Leave off if only a deposit is in.</small></span></label>
           {!v.paid && <label className="field half"><span className="field-l">Deposit received ($)</span><input inputMode="decimal" value={v.deposit} onChange={set('deposit')} placeholder="5,000" /></label>}
         </div>
@@ -419,7 +426,7 @@ function SendToBuyers({ l, onClose, onBack }) {
 }
 
 // Everyone tied to this group of cattle: whose they were, who bought them, who sent the buyer.
-function PeopleBox({ l, sale, buyers, onRecord }) {
+function PeopleBox({ l, sale, buyers, onRecord, onMap }) {
   const { data, update, create, say, go } = useAdmin();
   const [editing, setEditing] = useState(null); // 'seller' | 'referrer'
   const seller = data.sellers.find((x) => x.id === l.seller_id)
@@ -446,7 +453,7 @@ function PeopleBox({ l, sale, buyers, onRecord }) {
 
   return (
     <section className="lp-box people">
-      <div className="lp-head"><h3>Who's involved</h3></div>
+      <div className="lp-head"><h3>Who's involved</h3><Btn small kind="ghost" onClick={onMap}>See activity map</Btn></div>
 
       <div className="who-row">
         <span className="who-l">Seller</span>
@@ -482,7 +489,7 @@ function PeopleBox({ l, sale, buyers, onRecord }) {
           </div>
         ) : refs.length ? (
           <span className="who-v">{refs.map((r, i) => { const p = data.referrers.find((x) => x.id === r.referrer_id); return (
-            <span key={r.id}>{i ? ', ' : ''}<strong>{p?.name || 'Referrer'}</strong><span className="muted"> · {r.seller_id ? 'sent the seller' : 'sent the buyer'} · {money(referralPayout({ ...r, head: r.head || l.head }))} {r.status === 'Paid' ? 'paid' : r.status === 'To pay' ? 'to pay' : 'when the sale is paid'}</span></span>
+            <span key={r.id} className="block"><strong>{p?.name || 'Referrer'}</strong><span className="muted"> · {r.seller_id ? 'sent the seller' : 'sent the buyer'} · {money(referralPayout({ ...r, head: r.head || l.head }))} {r.status === 'Paid' ? 'paid' : r.status === 'To pay' ? 'to pay' : 'when the sale is paid'}</span></span>
           ); })}</span>
         ) : <span className="who-v muted">Nobody (no finder's fee)</span>}
         {editing !== 'referrer' && (refs.length

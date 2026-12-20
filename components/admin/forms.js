@@ -158,12 +158,11 @@ export const SPEND_FIELDS = [
 
 export const purchaseFields = (sellers, listings) => [
   { k: 'seller_id', label: 'Seller', req: true, type: 'custom', render: (value, onChange) => <SellerPicker value={value} onChange={onChange} /> },
-  { k: 'description', label: 'Cattle bought', req: true, placeholder: 'Baldy pairs · 25 pairs' },
-  { k: 'listing_id', label: 'Listing it became', type: 'select', options: listings.map((l) => ({ value: l.id, label: l.name })), half: true },
+  { k: 'description', label: 'Cattle', req: true, placeholder: 'Baldy pairs · 25 pairs' },
+  { k: 'listing_id', label: 'Listing', type: 'select', options: listings.map((l) => ({ value: l.id, label: l.name })), half: true },
   { k: 'head', label: 'Head', type: 'number', half: true },
-  { k: 'cost', label: 'Clay paid ($)', type: 'money', half: true },
-  { k: 'bought_on', label: 'Bought on', type: 'date', half: true },
-  { k: 'due_on', label: 'Seller to be paid by', type: 'date', half: true },
+  { k: 'cost', label: 'Seller gets ($)', type: 'money', half: true },
+    { k: 'due_on', label: 'Seller to be paid by', type: 'date', half: true },
   { k: 'seller_paid', label: 'Seller has been paid', type: 'check', half: true },
 ];
 

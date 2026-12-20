@@ -15,7 +15,7 @@ export default function Buyers() {
   const initial = typeof window !== 'undefined' ? new URLSearchParams(location.search).get('tab') : null;
   const [tab, setTab] = useState(initial === 'wish' ? 'wish' : 'call');
   const [addingBuyer, setAddingBuyer] = useState(false);
-  const openTasks = data.tasks.filter((t) => !t.done).length + data.leads.filter((l) => l.status === 'New').length;
+  const openTasks = data.tasks.filter((t) => !t.done).length;
   return (
     <>
       <PageHead title="Buyers" sub="Everyone Clay needs to talk to, and what they are after." actions={<Btn onClick={() => setAddingBuyer(true)}>+ Add a buyer</Btn>} />
@@ -35,7 +35,6 @@ function ToCall() {
   const [adding, setAdding] = useState(false);
   const items = [
     ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, type: 'task', id: t.id, name: t.person, phone: t.phone, kind: t.kind || 'Follow-up', note: t.reason, due: t.due, at: t.created_at })),
-    ...data.leads.filter((l) => l.status === 'New').map((l) => ({ key: `l${l.id}`, type: 'lead', id: l.id, name: l.name, phone: l.phone, kind: l.kind === 'Seller' ? 'Seller' : 'New lead', note: [l.wants, l.source, l.referrer && l.referrer !== 'None' ? `referred by ${l.referrer}` : ''].filter(Boolean).join(' · '), match: leadMatches(l, data.listings).map((x) => x.name).join(', '), at: l.created_at })),
   ];
   async function done(it) {
     try {
@@ -46,7 +45,7 @@ function ToCall() {
   }
   return (
     <>
-      <div className="bar-row"><p className="muted">This is the same list Clay gets in his morning text. New leads are on <a href="/admin/leads">Leads</a>.</p><Btn kind="ghost" onClick={() => setAdding(true)}>+ Add someone to call</Btn></div>
+      <div className="bar-row"><p className="muted">Buyers to call: matches, price requests and follow-ups. New inquiries are on <a href="/admin/leads">Leads</a>.</p><Btn kind="ghost" onClick={() => setAdding(true)}>+ Add someone to call</Btn></div>
       {items.length ? (
         <div className="call-grid">
           {items.map((it) => (
@@ -64,7 +63,7 @@ function ToCall() {
             </article>
           ))}
         </div>
-      ) : <Card><Empty title="Nobody to call right now.">New website leads, logged leads and buyer matches land here.</Empty></Card>}
+      ) : <Card><Empty title="Nobody to call right now.">Buyer matches, price requests and follow-ups land here. New inquiries are on Leads.</Empty></Card>}
       {adding && (
         <Modal title="Add someone to call" onClose={() => setAdding(false)}>
           <RecordForm fields={[
