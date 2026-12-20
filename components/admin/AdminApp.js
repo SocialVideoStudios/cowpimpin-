@@ -122,6 +122,7 @@ function Shell({ user, onSignOut }) {
   const [loadErr, setLoadErr] = useState('');
   const [toast, setToast] = useState(null);
   const [menu, setMenu] = useState(false);
+  const [hy, setHy] = useState({ busy: false });
 
   const say = useCallback((text, bad = false) => {
     setToast({ text, bad });
@@ -148,6 +149,22 @@ function Shell({ user, onSignOut }) {
   }, [onSignOut]);
   useEffect(() => { loadAll(); }, [loadAll]);
 
+  // Pull Clay's listings from HerdYard: quietly when the admin opens, or right away from the button.
+  const syncHy = useCallback(async (force = false) => {
+    setHy((p) => ({ ...p, busy: true }));
+    try {
+      const r = await api('/api/herdyard/sync', { method: 'POST', body: { force } });
+      setHy({ busy: false, last: r.last, total: r.total, error: '' });
+      if (!r.skipped) await reload('listings');
+      if (force) say(r.added ? `Synced with HerdYard. ${r.added} new listing${r.added === 1 ? '' : 's'}.` : 'Synced with HerdYard. Everything is up to date.');
+    } catch (e) {
+      if (e.status === 401) { onSignOut(); return; }
+      setHy((p) => ({ ...p, busy: false, error: e.message }));
+      if (force) say(e.message, true);
+    }
+  }, [reload, say, onSignOut]);
+  useEffect(() => { syncHy(false); }, [syncHy]);
+
   const value = useMemo(() => {
     const handle = (e) => { if (e.status === 401) onSignOut(); throw e; };
     const upsertLocal = (table, row) => setData((p) => {
@@ -156,14 +173,14 @@ function Shell({ user, onSignOut }) {
       return { ...p, [table]: i >= 0 ? list.map((x) => (x.id === row.id ? row : x)) : [row, ...list] };
     });
     return {
-      user, data, settings, say, reload, loadAll,
+      user, data, settings, say, reload, loadAll, hy, syncHy,
       go: (href) => { setMenu(false); router.push(href); },
       create: async (table, obj) => { try { const r = await api(`/api/data/${table}`, { method: 'POST', body: obj }); upsertLocal(table, r.row); return r.row; } catch (e) { return handle(e); } },
       update: async (table, id, obj) => { try { const r = await api(`/api/data/${table}/${id}`, { method: 'PATCH', body: obj }); upsertLocal(table, r.row); return r.row; } catch (e) { return handle(e); } },
       remove: async (table, id) => { try { await api(`/api/data/${table}/${id}`, { method: 'DELETE', body: {} }); setData((p) => ({ ...p, [table]: p[table].filter((x) => x.id !== id) })); } catch (e) { return handle(e); } },
       saveSetting: async (key, val) => { await api('/api/settings', { method: 'PUT', body: { key, value: val } }); setSettings((p) => ({ ...p, [key]: val })); },
     };
-  }, [user, data, settings, say, reload, loadAll, router, onSignOut]);
+  }, [user, data, settings, say, reload, loadAll, hy, syncHy, router, onSignOut]);
 
   const counts = {
     listings: data.listings.length || '',
@@ -197,7 +214,7 @@ function Shell({ user, onSignOut }) {
             <Brand />
             <button type="button" className="menu-btn" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>{menu ? 'Close' : 'Menu'}</button>
           </div>
-          <Link href="/admin/listings?add=1" className="quick" onClick={() => setMenu(false)}>+ Quick add listing</Link>
+          <button type="button" className="quick" disabled={hy.busy} onClick={() => { setMenu(false); syncHy(true); }}>{hy.busy ? 'Syncing…' : '↻ Sync HerdYard listings'}</button>
           <nav className="nav" aria-label="Admin">
             {NAV.map((g) => (
               <div key={g.group} className="nav-group">

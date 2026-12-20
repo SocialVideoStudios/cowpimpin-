@@ -26,6 +26,13 @@ export const LISTING_FIELDS = [
   { k: 'notes', label: 'Write-up / notes', type: 'textarea' },
 ];
 
+// Team-only details on a HerdYard listing. Everything else comes from HerdYard.
+const BROKER_KEYS = ['category', 'status', 'avg_weight', 'age', 'bred_to', 'calving', 'reg_assoc', 'reg_no', 'sire', 'dam', 'epds', 'videos', 'notes'];
+export const BROKER_LISTING_FIELDS = BROKER_KEYS.map((k) => {
+  const f = LISTING_FIELDS.find((x) => x.k === k);
+  return k === 'notes' ? { ...f, label: 'Team notes' } : f;
+});
+
 export const BUYER_FIELDS = [
   { k: 'name', label: 'Name', req: true },
   { k: 'phone', label: 'Phone', type: 'tel', half: true },

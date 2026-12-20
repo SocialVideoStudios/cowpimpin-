@@ -6,14 +6,13 @@ import { MARKET_FIELDS } from '../forms';
 
 export default function Tools() {
   const initial = typeof window !== 'undefined' ? new URLSearchParams(location.search).get('tab') : null;
-  const [tab, setTab] = useState(['post', 'market', 'import'].includes(initial) ? initial : 'post');
+  const [tab, setTab] = useState(['post', 'market'].includes(initial) ? initial : 'post');
   return (
     <>
       <PageHead title="Tools" sub="Shortcuts for the jobs Dawn does every week." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'post', label: 'Post builder' }, { id: 'market', label: 'Market prices' }, { id: 'import', label: 'Catalog import' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'post', label: 'Post builder' }, { id: 'market', label: 'Market prices' }]} />
       {tab === 'post' && <PostBuilder />}
       {tab === 'market' && <Market />}
-      {tab === 'import' && <Import />}
     </>
   );
 }

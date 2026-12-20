@@ -1,22 +1,17 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAdmin, byId } from '../store';
 import { PageHead, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, ago, shortDate, telHref } from '../ui';
-import { StatusPicker, ListingEditor, copyListingLink } from '../shared';
+import { StatusPicker, ListingEditor, copyListingLink, HY_MANAGE } from '../shared';
 import { SHOOT_FIELDS } from '../forms';
 
-const COPY = ['name', 'category', 'breed', 'price', 'price_unit', 'bred_to', 'calving', 'details', 'age', 'location', 'reg_assoc', 'notes', 'avg_weight'];
-
 export default function Listings() {
-  const { data, update, create, say, go } = useAdmin();
+  const { data, update, create, say, go, hy, syncHy } = useAdmin();
   const [filter, setFilter] = useState('All');
   const [q, setQ] = useState('');
   const [editor, setEditor] = useState(null); // { listing } | { prefill, submission } | {}
   const [shootFor, setShootFor] = useState(null);
 
-  useEffect(() => {
-    if (new URLSearchParams(location.search).get('add')) { setEditor({}); history.replaceState(null, '', '/admin/listings'); }
-  }, []);
 
   const L = data.listings;
   const shootsBy = {};
@@ -33,33 +28,39 @@ export default function Listings() {
     const s = shootsBy[l.id];
     if (s) return <Badge kind="amber">Shoot {shortDate(s.shoot_date)}</Badge>;
     if (!l.photos && !l.videos) return <Badge kind="rust">No photos yet</Badge>;
-    return <Badge>{[l.photos ? `${l.photos} photos` : '', l.videos ? `${l.videos} video${l.videos > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</Badge>;
+    return <Badge>{[l.photos ? `${l.photos} photo${l.photos === 1 ? '' : 's'}` : '', l.videos ? `${l.videos} video${l.videos > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</Badge>;
   }
 
   return (
     <>
-      <PageHead title="Listings" sub="Everything for sale, plus what is coming in from sellers and Anna's shoots."
+      <PageHead title="Listings" sub="Clay's HerdYard listings, with everything the team tracks on them. Add or change a listing in HerdYard and it updates here."
         actions={<>
-          <Btn kind="ghost" onClick={() => go('/admin/tools?tab=import')}>Import sale catalog</Btn>
-          <Btn onClick={() => setEditor({})}>+ Add a listing</Btn>
+          <a className="btn btn-ghost" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">Open HerdYard ↗</a>
+          <Btn onClick={() => syncHy(true)} disabled={hy.busy}>{hy.busy ? 'Syncing…' : '↻ Sync now'}</Btn>
         </>} />
+      <p className="sync-line">{hy.error ? `Couldn't reach HerdYard: ${hy.error}` : hy.last ? `Last synced with HerdYard ${ago(hy.last)}${typeof hy.total === 'number' ? ` · ${hy.total} listing${hy.total === 1 ? '' : 's'} in the store` : ''}.` : hy.busy ? 'Syncing with HerdYard…' : ''}</p>
 
       <Card pad={false} title="All listings" right={<>
         <input type="search" className="search sm" placeholder="Search…" aria-label="Search listings" value={q} onChange={(e) => setQ(e.target.value)} />
         <Chips options={[{ id: 'All', label: `All ${L.length}` }, 'Available', 'Pending', 'Sold', 'Registered']} value={filter} onChange={setFilter} />
       </>}>
         <Table minWidth={860} rows={shown} onRow={(l) => setEditor({ listing: l })}
-          empty={<Empty title={L.length ? 'Nothing matches.' : 'No listings yet.'} action={!L.length && <Btn onClick={() => setEditor({})}>+ Add the first listing</Btn>} />}
+          empty={<Empty title={L.length ? 'Nothing matches.' : 'No listings yet.'} action={!L.length && <Btn onClick={() => syncHy(true)}>Sync HerdYard listings</Btn>}>{L.length ? 'Try another filter or search.' : 'Add a group in HerdYard and it shows up here.'}</Empty>}
           cols={[
-            { key: 'name', label: 'Group', w: '30%', render: (l) => <TwoLine main={l.name} sub={[l.category, l.lot ? `Lot ${l.lot}` : '', l.details].filter(Boolean).join(' · ')} /> },
+            { key: 'name', label: 'Group', w: '34%', render: (l) => (
+              <span className="thumb-row">
+                {l.image ? <img src={l.image} alt="" className="thumb" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /> : <span className="thumb" aria-hidden="true" />}
+                <TwoLine main={<>{l.name}{l.hy_removed ? <> <Badge kind="rust">Off HerdYard</Badge></> : null}</>} sub={[l.category, l.lot ? `Lot ${l.lot}` : '', l.breed].filter(Boolean).join(' · ')} />
+              </span>
+            ) },
             { key: 'head', label: 'Head', w: '7%' },
             { key: 'price', label: 'Price', w: '14%', render: (l) => (l.price ? `${l.price}${l.price_unit ? ` ${l.price_unit}` : ''}` : '—') },
             { key: 'status', label: 'Status', w: '16%', render: (l) => <StatusPicker listing={l} /> },
-            { key: 'photos', label: 'Photos', w: '16%', render: photosCell },
-            { key: 'act', label: 'Actions', w: '17%', render: (l) => (
+            { key: 'photos', label: 'Photos', w: '15%', render: photosCell },
+            { key: 'act', label: 'Actions', w: '13%', render: (l) => (
               <span className="acts">
-                <button type="button" className="linkbtn" onClick={() => copyListingLink(l, say)}>Copy link</button>
-                <button type="button" className="linkbtn" onClick={() => setEditor({ prefill: Object.fromEntries(COPY.map((k) => [k, l[k]])) })}>Duplicate</button>
+                <button type="button" className="linkbtn" onClick={(e) => { e.stopPropagation(); copyListingLink(l, say); }}>Copy link</button>
+                {l.herdyard_url && <a className="linkbtn" href={l.herdyard_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>View ↗</a>}
               </span>
             ) },
           ]} />
@@ -75,7 +76,8 @@ export default function Listings() {
                   <div className="li-top"><strong>{[s.head ? `${s.head}` : '', s.kind].filter(Boolean).join(' ') || 'Cattle'}{s.weight ? `, ~${s.weight}` : ''}</strong><span className="muted small">{ago(s.created_at)}</span></div>
                   <span className="muted small">{s.name}{s.location ? ` · ${s.location}` : ''}{s.notes ? ` · ${s.notes}` : ''}</span>
                   <div className="li-acts">
-                    <Btn small onClick={() => setEditor({ prefill: { name: `${s.kind || 'Cattle'}${s.head ? ` · ${s.head} hd` : ''}`, category: '', head: s.head, location: s.location, notes: s.notes }, submission: s })}>Review &amp; list</Btn>
+                    <Btn small onClick={async () => { await update('submissions', s.id, { status: 'Listed' }); say('Marked listed. Add the group in HerdYard and it shows up here.'); }}>Mark listed</Btn>
+                    <a className="btn btn-ghost btn-sm" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">List in HerdYard ↗</a>
                     {s.phone && <a className="btn btn-ghost btn-sm" href={telHref(s.phone)}>Call seller</a>}
                     <button type="button" className="linkbtn muted-link" onClick={async () => { await update('submissions', s.id, { status: 'Passed' }); say('Marked as passed.'); }}>Pass</button>
                   </div>
@@ -107,8 +109,7 @@ export default function Listings() {
       </section>
 
       {editor && (
-        <ListingEditor listing={editor.listing} prefill={editor.prefill} onClose={() => setEditor(null)}
-          onSaved={async (row) => { if (editor.submission && row) await update('submissions', editor.submission.id, { status: 'Listed', listing_id: row.id }); }} />
+        <ListingEditor listing={editor.listing} onClose={() => setEditor(null)} />
       )}
       {shootFor && (
         <Modal title="Book a shoot" onClose={() => setShootFor(null)}>

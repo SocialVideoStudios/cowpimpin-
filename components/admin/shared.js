@@ -2,7 +2,10 @@
 import { useState } from 'react';
 import { useAdmin } from './store';
 import { Modal, RecordForm, Badge, STATUS_KIND, Btn, today, shortDate, copyText } from './ui';
-import { LISTING_FIELDS } from './forms';
+import { LISTING_FIELDS, BROKER_LISTING_FIELDS } from './forms';
+
+// Where Clay adds and edits listings.
+export const HY_MANAGE = 'https://herdyard.com';
 
 // Tap the badge to change Available / Pending / Sold.
 export function StatusPicker({ listing }) {
@@ -40,6 +43,7 @@ const COPY_KEYS = ['name', 'category', 'breed', 'price_unit', 'bred_to', 'calvin
 
 // Add or edit a listing. When adding, it can start from a copy of a past listing.
 export function ListingEditor({ listing, prefill, onClose, onSaved }) {
+  if (listing?.hy_id) return <HyListingEditor listing={listing} onClose={onClose} />;
   const { data, create, update, remove, say } = useAdmin();
   const editing = Boolean(listing);
   const [from, setFrom] = useState(prefill ? 'blank' : 'blank');
@@ -94,4 +98,36 @@ export function listingLink(l) {
 export async function copyListingLink(l, say) {
   const ok = await copyText(listingLink(l));
   say(ok ? (l.herdyard_url ? 'Listing link copied.' : 'No HerdYard link saved yet, so the website listings link was copied.') : 'Could not copy.', !ok);
+}
+
+// A listing that comes from HerdYard. HerdYard owns the listing itself; the team adds
+// the broker details here (category for matching, status, breeding info, notes).
+function HyListingEditor({ listing: l, onClose }) {
+  const { update, say } = useAdmin();
+  async function save(v) {
+    await update('listings', l.id, v);
+    say('Saved.');
+    onClose();
+  }
+  const facts = [l.head ? `${l.head} hd` : '', l.breed, l.location, l.lot ? `Lot ${l.lot}` : ''].filter(Boolean).join(' · ');
+  return (
+    <Modal title="Listing" onClose={onClose} wide>
+      <div className="hy-card">
+        {l.image && <img src={l.image} alt="" className="hy-img" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />}
+        <div className="hy-info">
+          <div className="hy-top"><strong>{l.name}</strong>{l.hy_removed ? <Badge kind="rust">Off HerdYard</Badge> : <Badge kind="green">On HerdYard</Badge>}</div>
+          <span className="hy-price">{l.price}{l.price_unit ? ` ${l.price_unit}` : ''}</span>
+          {facts && <span className="muted small block">{facts}</span>}
+          {l.photos ? <span className="muted small block">{l.photos} photo{l.photos === 1 ? '' : 's'}</span> : null}
+          {l.details && <p className="small hy-desc">{l.details}</p>}
+          <div className="btn-row">
+            {l.herdyard_url && <a className="btn btn-ghost btn-sm" href={l.herdyard_url} target="_blank" rel="noopener noreferrer">View on HerdYard ↗</a>}
+            <a className="btn btn-ghost btn-sm" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">Edit in HerdYard ↗</a>
+          </div>
+        </div>
+      </div>
+      <p className="note">Name, price, head count, photos and the write-up come from HerdYard. Change them there and they update here. The details below are just for the team.</p>
+      <RecordForm fields={BROKER_LISTING_FIELDS} initial={l} onSubmit={save} onCancel={onClose} submitLabel="Save details" />
+    </Modal>
+  );
 }

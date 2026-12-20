@@ -2,14 +2,13 @@
 import { useState } from 'react';
 import { useAdmin, monthStart } from '../store';
 import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago } from '../ui';
-import { StatusPicker, ListingEditor, copyListingLink } from '../shared';
+import { StatusPicker, copyListingLink, HY_MANAGE } from '../shared';
 import { LEAD_FIELDS } from '../forms';
 
 export default function Dashboard() {
-  const { data, user, update, create, say, go } = useAdmin();
+  const { data, user, update, create, say, go, hy, syncHy } = useAdmin();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('All');
-  const [adding, setAdding] = useState(false);
   const [logLead, setLogLead] = useState(false);
 
   const L = data.listings;
@@ -67,9 +66,14 @@ export default function Dashboard() {
             ))}
           </div>}>
           <Table minWidth={620} rows={shown.slice(0, 8)}
-            empty={<Empty title={L.length ? 'Nothing matches.' : 'No listings yet.'} action={!L.length && <Btn onClick={() => setAdding(true)}>+ Add the first listing</Btn>}>{L.length ? 'Try another filter or search.' : 'Add a group, or import a sale catalog in Tools.'}</Empty>}
+            empty={<Empty title={L.length ? 'Nothing matches.' : 'No listings yet.'} action={!L.length && <Btn onClick={() => syncHy(true)}>Sync HerdYard listings</Btn>}>{L.length ? 'Try another filter or search.' : 'Listings come from Clay’s HerdYard store. Add a group there and it shows up here.'}</Empty>}
             cols={[
-              { key: 'name', label: 'Group', w: '38%', render: (l) => <TwoLine main={l.name} sub={[l.category, l.details].filter(Boolean).join(' · ')} /> },
+              { key: 'name', label: 'Group', w: '38%', render: (l) => (
+                <span className="thumb-row">
+                  {l.image ? <img src={l.image} alt="" className="thumb" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} /> : <span className="thumb" aria-hidden="true" />}
+                  <TwoLine main={l.name} sub={[l.category, l.lot ? `Lot ${l.lot}` : '', l.breed].filter(Boolean).join(' · ')} />
+                </span>
+              ) },
               { key: 'head', label: 'Head', w: '9%' },
               { key: 'price', label: 'Price', w: '17%', render: (l) => (l.price ? `${l.price}${l.price_unit ? ` ${l.price_unit}` : ''}` : '—') },
               { key: 'status', label: 'Status', w: '20%', render: (l) => <StatusPicker listing={l} /> },
@@ -104,12 +108,11 @@ export default function Dashboard() {
         </Card>
         <div className="card pad dark-card">
           <h2>New cattle in?</h2>
-          <p>Add the group now. Buyers whose wish lists match will show up on the Buyers page so Clay can call them first.</p>
-          <div><Btn onClick={() => setAdding(true)}>+ Add a listing</Btn></div>
+          <p>List the group in HerdYard. It shows up here on its own, and buyers whose wish lists match land on the Buyers page so Clay can call them first.</p>
+          <div className="btn-row"><a className="btn btn-primary" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">Open HerdYard ↗</a><Btn kind="ghost" onClick={() => syncHy(true)} disabled={hy.busy}>{hy.busy ? 'Syncing…' : 'Sync now'}</Btn></div>
         </div>
       </section>
 
-      {adding && <ListingEditor onClose={() => setAdding(false)} />}
       {logLead && (
         <Modal title="Log a lead" onClose={() => setLogLead(false)}>
           <RecordForm fields={LEAD_FIELDS} initial={{ referrer: 'None' }} onCancel={() => setLogLead(false)} submitLabel="Save lead"
