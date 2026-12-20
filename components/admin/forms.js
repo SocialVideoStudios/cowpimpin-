@@ -27,29 +27,61 @@ export const LISTING_FIELDS = [
 ];
 
 // Team-only details on a HerdYard listing. Everything else comes from HerdYard.
-const BROKER_KEYS = ['category', 'status', 'avg_weight', 'age', 'bred_to', 'calving', 'reg_assoc', 'reg_no', 'sire', 'dam', 'epds', 'videos', 'notes'];
+// Cattle details live in HerdYard. The manager keeps only what the team uses.
+const BROKER_KEYS = ['category', 'status', 'notes'];
 export const BROKER_LISTING_FIELDS = BROKER_KEYS.map((k) => {
   const f = LISTING_FIELDS.find((x) => x.k === k);
   return k === 'notes' ? { ...f, label: 'Team notes' } : f;
 });
 
+export const BREEDS = ['Angus', 'Red Angus', 'Brangus', 'Brahman', 'Hereford', 'Baldy / F1', 'Charolais', 'Beefmaster', 'Simmental', 'Crossbred'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WANT_CATEGORIES = CATEGORIES;
+
 export const BUYER_FIELDS = [
+  { k: 's1', type: 'section', label: 'Contact' },
   { k: 'name', label: 'Name', req: true },
   { k: 'phone', label: 'Phone', type: 'tel', half: true },
   { k: 'email', label: 'Email', type: 'email', half: true },
+  { k: 'contact_pref', label: 'Best way to reach them', type: 'seg', options: ['Call', 'Text', 'Messenger', 'Email'], half: true },
+  { k: 'best_time', label: 'Best time', type: 'seg', options: ['Mornings', 'Midday', 'Evenings'], half: true },
   { k: 'town', label: 'Town', half: true, placeholder: 'Edna, TX' },
   { k: 'source', label: 'Where they found Clay', type: 'select', options: SOURCES, half: true },
-  { k: 'referrer', label: 'Referred by', half: true, placeholder: 'Name, or None' },
-  { k: 'pays', label: 'Pays', type: 'select', options: ['New', 'On time', 'Slow'], blank: false, default: 'New', half: true },
-  { k: 'categories', label: 'Looking for (categories)', placeholder: 'Bred heifers, Pairs', hint: 'Used to match them to new listings.' },
-  { k: 'looking_for', label: 'Wish list details', placeholder: 'Brangus or baldy, calve by spring' },
+  { k: 'referrer', label: 'Referred by', placeholder: 'Name, or None' },
+
+  { k: 's2', type: 'section', label: 'What they want', hint: 'New listings are matched to buyers using these.' },
+  { k: 'categories', label: 'Kinds of cattle', type: 'chips', options: WANT_CATEGORIES },
   { k: 'head_min', label: 'Head, from', type: 'number', half: true },
   { k: 'head_max', label: 'Head, up to', type: 'number', half: true },
-  { k: 'weight_age', label: 'Weight / age', half: true },
+  { k: 'max_price', label: 'Pays up to (per head)', type: 'money', half: true, placeholder: '$2,500' },
+  { k: 'weight_age', label: 'Weight / age', half: true, placeholder: '500–600 lb, 3–5 yr' },
+  { k: 'breeds_ok', label: 'Breeds they like', type: 'chips', options: BREEDS },
+  { k: 'breeds_no', label: "Breeds they won't take", type: 'chips', options: BREEDS },
+  { k: 'looking_for', label: 'Anything else', placeholder: 'Calve by spring, gentle, likes video first' },
+
+  { k: 's3', type: 'section', label: 'How they buy' },
+  { k: 'buyer_type', label: 'Buyer type', type: 'seg', options: ['Repeat', 'Seasonal', 'One-time'] },
+  { k: 'months', label: 'Months they usually buy', type: 'chips', options: MONTHS, when: (v) => v.buyer_type === 'Seasonal', hint: 'Clay gets a reminder 3 weeks before.' },
+  { k: 'need_by', label: 'When they need cattle', type: 'seg', options: ['Now', 'This season', 'By a date', 'Just looking'] },
+  { k: 'need_date', label: 'Need them by', type: 'date', half: true, when: (v) => v.need_by === 'By a date' },
+  { k: 'status', label: 'Status', type: 'seg', options: ['Active', 'Paused', 'Done'], blank: false, default: 'Active', hint: 'Paused and Done buyers are left out of matches.' },
+  { k: 'paused_until', label: 'Paused until', type: 'date', half: true, when: (v) => v.status === 'Paused', hint: 'They come back on the call list that day.' },
+
+  { k: 's4', type: 'section', label: 'About them' },
+  { k: 'operation', label: 'Operation', type: 'seg', options: ['Cow-calf', 'Stocker', 'Feedlot', 'Registered', 'Show'] },
+  { k: 'rating', label: 'Rating', type: 'seg', options: [{ value: '1', label: '★' }, { value: '2', label: '★★' }, { value: '3', label: '★★★' }], hint: 'How good a buyer they are. Top buyers are called first.' },
+  { k: 'pays', label: 'Pays', type: 'seg', options: ['New', 'On time', 'Slow'], blank: false, default: 'New' },
+
+  { k: 's5', type: 'section', label: 'Hauling' },
   { k: 'haul_limit', label: 'Will haul up to (mi)', type: 'number', half: true },
   { k: 'miles', label: "Miles from Clay's pens", type: 'number', half: true },
   { k: 'freight', label: 'Freight per load (est.)', half: true },
+  { k: 'no_texts', label: 'Do not text (they replied STOP or asked not to)', type: 'check' },
 ];
+
+// Adding a buyer: just the basics. Everything else lives on their page.
+const QUICK = ['name', 'phone', 'town', 'categories', 'head_min', 'head_max', 'buyer_type'];
+export const BUYER_QUICK_FIELDS = QUICK.map((k) => BUYER_FIELDS.find((f) => f.k === k));
 
 export const LEAD_FIELDS = [
   { k: 'name', label: 'Buyer name', req: true },
@@ -73,6 +105,7 @@ export const SELLER_FIELDS = [
   { k: 'phone', label: 'Phone', type: 'tel', half: true },
   { k: 'email', label: 'Email', type: 'email', half: true },
   { k: 'town', label: 'Town', placeholder: 'El Campo, TX' },
+  { k: 'sell_months', label: 'Months they usually sell', type: 'chips', options: MONTHS, hint: 'Clay gets a call reminder 3 weeks before.' },
   { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 },
 ];
 

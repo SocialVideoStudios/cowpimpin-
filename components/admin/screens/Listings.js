@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, byId } from '../store';
-import { PageHead, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, ago, shortDate, telHref } from '../ui';
-import { StatusPicker, ListingEditor, copyListingLink, HY_MANAGE } from '../shared';
+import { useAdmin, byId, dealTotal } from '../store';
+import { PageHead, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, ago, shortDate, telHref, money } from '../ui';
+import { StatusPicker, copyListingLink, HY_MANAGE } from '../shared';
+import ListingPanel, { listingSale } from '../listing-panel';
 import { SHOOT_FIELDS } from '../forms';
 
 export default function Listings() {
@@ -23,6 +24,23 @@ export default function Listings() {
   const subs = data.submissions.filter((s) => s.status === 'New');
   const listingsById = byId(L);
   const shoots = data.shoots.filter((s) => s.status !== 'Done');
+
+  const buyersById = byId(data.buyers);
+  function buyersCell(l) {
+    const sale = listingSale(l, data);
+    if (sale) {
+      const t = dealTotal(sale); const who = buyersById.get(sale.buyer_id)?.name;
+      return sale.stage === 'Paid'
+        ? <TwoLine main={who ? `Sold to ${who}` : 'Sold (buyer not set)'} sub={t ? money(t) : null} />
+        : <TwoLine main={who ? `Deal with ${who}` : 'Deal started'} sub={[sale.stage, t ? money(t) : ''].filter(Boolean).join(' · ')} />;
+    }
+    if (l.status === 'Sold') return <Badge kind="rust">Who bought it?</Badge>;
+    if (l.hold_buyer_id) return <Badge kind="amber">Held for {buyersById.get(l.hold_buyer_id)?.name?.split(' ')[0] || 'a buyer'}</Badge>;
+    const sends = data.sends.filter((x) => x.listing_id === l.id);
+    if (!sends.length) return <span className="muted small">Not sent yet</span>;
+    const hot = sends.filter((x) => x.interest === 'Interested' || x.interest === 'Wants a price').length;
+    return <TwoLine main={`Sent to ${sends.length}`} sub={hot ? `${hot} interested` : 'no answers yet'} />;
+  }
 
   function photosCell(l) {
     const s = shootsBy[l.id];
@@ -56,7 +74,7 @@ export default function Listings() {
             { key: 'head', label: 'Head', w: '7%' },
             { key: 'price', label: 'Price', w: '14%', render: (l) => (l.price ? `${l.price}${l.price_unit ? ` ${l.price_unit}` : ''}` : '—') },
             { key: 'status', label: 'Status', w: '16%', render: (l) => <StatusPicker listing={l} /> },
-            { key: 'photos', label: 'Photos', w: '15%', render: photosCell },
+            { key: 'buyers', label: 'Buyers', w: '17%', render: buyersCell },
             { key: 'act', label: 'Actions', w: '13%', render: (l) => (
               <span className="acts">
                 <button type="button" className="linkbtn" onClick={(e) => { e.stopPropagation(); copyListingLink(l, say); }}>Copy link</button>
@@ -109,7 +127,7 @@ export default function Listings() {
       </section>
 
       {editor && (
-        <ListingEditor listing={editor.listing} onClose={() => setEditor(null)} />
+        <ListingPanel listing={editor.listing} onClose={() => setEditor(null)} />
       )}
       {shootFor && (
         <Modal title="Book a shoot" onClose={() => setShootFor(null)}>

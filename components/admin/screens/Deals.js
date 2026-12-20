@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, byId, STAGES, dealTotal, referralFee } from '../store';
+import { useAdmin, byId, STAGES, dealTotal, referralFee, dealProfit } from '../store';
 import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Field, money, shortDate, today, smsHref, downloadCsv } from '../ui';
 import { HY_MANAGE } from '../shared';
 import { dealFields, loadFields } from '../forms';
@@ -94,6 +94,8 @@ function DealEditor({ deal, onClose }) {
       await update('listings', l.id, { status: 'Pending' });
       msg = 'Deal saved. Listing set to Pending.';
     }
+    const buyer = body.buyer_id ? data.buyers.find((x) => x.id === Number(body.buyer_id)) : null;
+    if (buyer && buyer.buyer_type === 'One-time' && body.stage === 'Paid' && buyer.status !== 'Done') await update('buyers', buyer.id, { status: 'Done' });
     say(msg);
     onClose();
   }
@@ -105,7 +107,7 @@ function DealEditor({ deal, onClose }) {
         <div><span className="muted small">Sale total</span><strong>{total ? money(total) : '—'}</strong></div>
         <div><span className="muted small">Balance after deposit</span><strong>{total ? money(total - (Number(draft.deposit) || 0)) : '—'}</strong></div>
         <div><span className="muted small">Finder's fee</span><strong>{fee ? `${draft.head} × $50 = ${money(fee)}` : 'None'}</strong></div>
-        <div><span className="muted small">Stage</span><strong>{stage}</strong></div>
+        <div><span className="muted small">Clay made</span><strong>{(() => { const p = dealProfit({ ...draft, id: deal?.id }, data); return p === null ? <span className="muted small">add commission or purchase</span> : money(p); })()}</strong></div>
       </div>
       {hyLeft && (
         <div className="alert">

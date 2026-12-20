@@ -6,7 +6,7 @@ export const useAdmin = () => useContext(Ctx);
 
 export const TABLE_NAMES = [
   'listings', 'buyers', 'buyer_notes', 'leads', 'tasks', 'sellers', 'submissions',
-  'purchases', 'deals', 'loads', 'spend', 'shoots', 'market_prices',
+  'purchases', 'deals', 'loads', 'spend', 'shoots', 'market_prices', 'sends',
 ];
 
 export async function api(path, { method = 'GET', body } = {}) {
@@ -53,7 +53,37 @@ export const hasReferrer = (r) => r && !/^(none|no|n\/a|-)$/i.test(String(r).tri
 export const referralFee = (d) => (hasReferrer(d.referrer) ? (Number(d.head) || 0) * FINDERS_FEE : 0);
 
 // Matching lives in lib/match.js so the server can use it when HerdYard listings sync.
-export { matchLevel } from '@/lib/match';
+export { matchLevel, pricePerHead, buyerRank, buyerResting } from '@/lib/match';
+
+// Finds a buyer already on file with the same phone or email (or exact name).
+const digits = (p) => String(p || '').replace(/\D/g, '').slice(-10);
+export function findDuplicate(buyers, { phone, email, name }, exceptId) {
+  const ph = digits(phone); const em = String(email || '').trim().toLowerCase(); const nm = String(name || '').trim().toLowerCase();
+  return buyers.find((b) => b.id !== exceptId && (
+    (ph.length === 10 && digits(b.phone) === ph) || (em && String(b.email || '').trim().toLowerCase() === em) || (nm && b.name.trim().toLowerCase() === nm)
+  )) || null;
+}
+
+// "3 days ago" style text for a buyer's last contact.
+export function lastTalk(b) {
+  const t = b.last_contact ? Date.parse(b.last_contact) : null;
+  if (!t) return 'Not yet';
+  const days = Math.floor((Date.now() - t) / 864e5);
+  if (days < 1) return 'Today'; if (days === 1) return 'Yesterday';
+  if (days < 60) return `${days} days ago`;
+  return `${Math.round(days / 30)} months ago`;
+}
+
+// What Clay made on a deal. Bought-and-sold: sale − what he paid − freight − finder's fee.
+// Brokered: his commission − finder's fee. Returns null when there isn't enough to tell.
+export function dealProfit(d, data) {
+  const fee = referralFee(d);
+  const freight = data.loads.filter((l) => l.deal_id === d.id).reduce((a, l) => a + (Number(l.freight) || 0), 0);
+  const cost = d.listing_id ? data.purchases.filter((p) => p.listing_id === d.listing_id).reduce((a, p) => a + (Number(p.cost) || 0), 0) : 0;
+  if (cost > 0) { const t = dealTotal(d); return t ? t - cost - freight - fee : null; }
+  if (Number(d.commission) > 0) return Number(d.commission) - fee;
+  return null;
+}
 
 export function byId(rows) {
   const m = new Map();

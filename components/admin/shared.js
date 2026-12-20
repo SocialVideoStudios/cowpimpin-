@@ -113,7 +113,7 @@ function HyListingEditor({ listing: l, onClose }) {
   return (
     <Modal title="Listing" onClose={onClose} wide>
       <div className="hy-card">
-        {l.image && <img src={l.image} alt="" className="hy-img" loading="lazy" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />}
+        {l.image && <img src={l.image} alt="" className="hy-img" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
         <div className="hy-info">
           <div className="hy-top"><strong>{l.name}</strong>{l.hy_removed ? <Badge kind="rust">Off HerdYard</Badge> : <Badge kind="green">On HerdYard</Badge>}</div>
           <span className="hy-price">{l.price}{l.price_unit ? ` ${l.price_unit}` : ''}</span>

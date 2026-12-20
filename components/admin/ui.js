@@ -216,12 +216,14 @@ export function RecordForm({ fields, initial = {}, onSubmit, onCancel, submitLab
       if (f.req && (v[f.k] === '' || v[f.k] === null || v[f.k] === undefined)) { setErr(`${f.label} is required.`); return; }
     }
     setBusy(true); setErr('');
-    try { await onSubmit(v); } catch (x) { setErr(x.message || 'Could not save.'); setBusy(false); }
+    const out = {};
+    for (const f of fields) if (f.type !== 'section') out[f.k] = !f.when || f.when(v) ? v[f.k] : null; // hidden fields are cleared
+    try { await onSubmit(out); } catch (x) { setErr(x.message || 'Could not save.'); setBusy(false); }
   }
   return (
     <form onSubmit={submit} className="form" data-champion-form="off" noValidate>
       <div className="form-grid">
-        {fields.map((f) => <Field key={f.k} f={f} value={v[f.k]} onChange={(val) => set(f.k, val)} />)}
+        {fields.filter((f) => !f.when || f.when(v)).map((f) => <Field key={f.k} f={f} value={v[f.k]} onChange={(val) => set(f.k, val)} />)}
       </div>
       {err && <p className="form-err" role="alert">{err}</p>}
       <div className="form-actions">
@@ -234,9 +236,39 @@ export function RecordForm({ fields, initial = {}, onSubmit, onCancel, submitLab
   );
 }
 
+// Splits a saved "A, B" list into its parts.
+export const listOf = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+
 export function Field({ f, value, onChange }) {
   const id = `f-${f.k}`;
   const cls = `field${f.half ? ' half' : ''}${f.type === 'check' ? ' check' : ''}`;
+  if (f.type === 'section') {
+    return <div className="form-sec"><span>{f.label}</span>{f.hint && <small>{f.hint}</small>}</div>;
+  }
+  if (f.type === 'chips' || f.type === 'seg') {
+    // chips: pick any number (saved as "A, B"). seg: pick one; tap again to clear.
+    const multi = f.type === 'chips';
+    const picked = multi ? listOf(value) : [value].filter(Boolean);
+    const opts = f.options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
+    const tap = (o) => {
+      if (multi) {
+        const next = picked.includes(o) ? picked.filter((x) => x !== o) : [...picked, o];
+        onChange(opts.map((x) => x.value).filter((x) => next.includes(x)).join(', '));
+      } else onChange(String(value) === String(o) && f.blank !== false ? '' : o);
+    };
+    return (
+      <div className={`${cls} pick`} role="group" aria-labelledby={`${id}-l`}>
+        <span className="field-l" id={`${id}-l`}>{f.label}{f.req && <em aria-hidden="true"> *</em>}</span>
+        <div className={`chips${f.type === 'seg' ? ' seg' : ''}`}>
+          {opts.map((o) => {
+            const on = multi ? picked.includes(o.value) : String(value) === String(o.value);
+            return <button key={o.value} type="button" className={`chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => tap(o.value)}>{o.label}</button>;
+          })}
+        </div>
+        {f.hint && <small>{f.hint}</small>}
+      </div>
+    );
+  }
   if (f.type === 'check') {
     return (
       <label className={cls} htmlFor={id}>

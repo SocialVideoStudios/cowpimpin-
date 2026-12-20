@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useAdmin, monthStart, byId } from '../store';
 import { needsHySold } from './Deals';
+import ListingPanel, { listingSale } from '../listing-panel';
 import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago } from '../ui';
 import { StatusPicker, copyListingLink, HY_MANAGE } from '../shared';
 import { LEAD_FIELDS } from '../forms';
@@ -11,12 +12,14 @@ export default function Dashboard() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('All');
   const [logLead, setLogLead] = useState(false);
+  const [open, setOpen] = useState(null);
 
   const L = data.listings;
   const ms = monthStart();
   const sold = L.filter((l) => l.status === 'Sold' && l.sold_date && String(l.sold_date).slice(0, 10) >= ms);
   const stillPosted = L.filter((l) => l.status === 'Sold' && l.still_posted);
   const byListing = byId(L);
+  const noSale = L.filter((l) => l.status === 'Sold' && !listingSale(l, data) && String(l.sold_date || '') >= monthStart());
   const hyUnsold = [...new Map(data.deals.map((d) => needsHySold(d, byListing)).filter(Boolean).map((l) => [l.id, l])).values()];
   const toCall = [
     ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, name: t.person, why: t.kind || 'Follow-up', note: t.reason, at: t.created_at })),
@@ -54,6 +57,12 @@ export default function Dashboard() {
         <Stat label="Buyers to call" value={toCall.length} sub={waitingPrice ? `${waitingPrice} waiting on a price` : 'call list'} tone="rust" />
       </section>
 
+      {noSale.length > 0 && (
+        <div className="alert" role="alert">
+          <span><strong>Who bought {noSale.length > 1 ? 'these' : 'it'}?</strong> {noSale.map((l) => l.name).join(', ')} {noSale.length > 1 ? 'are' : 'is'} sold, but the sale isn't recorded.</span>
+          <button type="button" className="linkbtn" onClick={() => setOpen(noSale[0])}>Record the sale</button>
+        </div>
+      )}
       {hyUnsold.length > 0 && (
         <div className="alert" role="alert">
           <span><strong>Still for sale on HerdYard:</strong> {hyUnsold.map((l) => l.name).join(', ')}. The deal has shipped or been paid. Mark {hyUnsold.length > 1 ? 'them' : 'it'} sold in HerdYard.</span>
@@ -74,7 +83,7 @@ export default function Dashboard() {
               <button key={f} type="button" className={`chip${filter === f ? ' on' : ''}`} onClick={() => setFilter(f)}>{f === 'All' ? `All ${L.length}` : f}</button>
             ))}
           </div>}>
-          <Table minWidth={620} rows={shown.slice(0, 8)}
+          <Table minWidth={620} rows={shown.slice(0, 8)} onRow={(l) => setOpen(l)}
             empty={<Empty title={L.length ? 'Nothing matches.' : 'No listings yet.'} action={!L.length && <Btn onClick={() => syncHy(true)}>Sync HerdYard listings</Btn>}>{L.length ? 'Try another filter or search.' : 'Listings come from Clay’s HerdYard store. Add a group there and it shows up here.'}</Empty>}
             cols={[
               { key: 'name', label: 'Group', w: '38%', render: (l) => (
@@ -128,6 +137,7 @@ export default function Dashboard() {
             onSubmit={async (v) => { await create('leads', v); say('Lead saved.'); setLogLead(false); }} />
         </Modal>
       )}
+      {open && <ListingPanel listing={open} onClose={() => setOpen(null)} />}
     </>
   );
 }

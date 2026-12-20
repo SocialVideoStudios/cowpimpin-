@@ -165,10 +165,18 @@ function Shell({ user, onSignOut }) {
       if (force) say(e.message, true);
     }
   }, [reload, say, onSignOut]);
-  useEffect(() => { syncHy(false); }, [syncHy]);
+  // On open: pull HerdYard listings, then run the once-a-day call list check.
+  useEffect(() => {
+    (async () => {
+      await syncHy(false);
+      try { const r = await api('/api/daily', { method: 'POST', body: {} }); if (r.added) { await reload('tasks'); await reload('buyers'); await reload('listings'); } } catch {}
+    })();
+  }, [syncHy, reload]);
 
   const value = useMemo(() => {
     const handle = (e) => { if (e.status === 401) onSignOut(); throw e; };
+    // The server updates a buyer's "last talked to" on calls, notes, sends and deals; pick that up.
+    const touched = (table, row) => { if (row?.buyer_id && ['tasks', 'buyer_notes', 'sends', 'deals', 'leads'].includes(table)) reload('buyers').catch(() => {}); };
     const upsertLocal = (table, row) => setData((p) => {
       const list = p[table] || [];
       const i = list.findIndex((x) => x.id === row.id);
@@ -177,8 +185,8 @@ function Shell({ user, onSignOut }) {
     return {
       user, data, settings, say, reload, loadAll, hy, syncHy,
       go: (href) => { setMenu(false); router.push(href); },
-      create: async (table, obj) => { try { const r = await api(`/api/data/${table}`, { method: 'POST', body: obj }); upsertLocal(table, r.row); return r.row; } catch (e) { return handle(e); } },
-      update: async (table, id, obj) => { try { const r = await api(`/api/data/${table}/${id}`, { method: 'PATCH', body: obj }); upsertLocal(table, r.row); return r.row; } catch (e) { return handle(e); } },
+      create: async (table, obj) => { try { const r = await api(`/api/data/${table}`, { method: 'POST', body: obj }); upsertLocal(table, r.row); touched(table, r.row); return r.row; } catch (e) { return handle(e); } },
+      update: async (table, id, obj) => { try { const r = await api(`/api/data/${table}/${id}`, { method: 'PATCH', body: obj }); upsertLocal(table, r.row); touched(table, r.row); return r.row; } catch (e) { return handle(e); } },
       remove: async (table, id) => { try { await api(`/api/data/${table}/${id}`, { method: 'DELETE', body: {} }); setData((p) => ({ ...p, [table]: p[table].filter((x) => x.id !== id) })); } catch (e) { return handle(e); } },
       saveSetting: async (key, val) => { await api('/api/settings', { method: 'PUT', body: { key, value: val } }); setSettings((p) => ({ ...p, [key]: val })); },
     };

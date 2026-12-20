@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, byId, dealTotal, referralFee, hasReferrer, FINDERS_FEE } from '../store';
+import { useAdmin, byId, dealTotal, referralFee, hasReferrer, FINDERS_FEE, dealProfit } from '../store';
 import { PageHead, Tabs, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, money, shortDate, today, telHref } from '../ui';
 import { SPEND_FIELDS } from '../forms';
 
@@ -39,6 +39,11 @@ function Sales() {
   const spendRows = data.spend.filter((s) => day(s.spent_on) >= from);
   const spend = spendRows.reduce((a, s) => a + (Number(s.amount) || 0), 0);
   const fees = closed.reduce((a, d) => a + referralFee(d), 0);
+  const profits = closed.map((d) => dealProfit(d, data));
+  const made = profits.reduce((a, p) => a + (p || 0), 0);
+  const unknown = profits.filter((p) => p === null).length;
+  const listings = byId(data.listings);
+  const salesRows = [...closed].sort((a, b) => String(b.closed_on || '').localeCompare(String(a.closed_on || '')));
 
   const byPlatform = {};
   for (const d of closed) {
@@ -60,8 +65,21 @@ function Sales() {
         <Stat label="Sales in" value={money(sales)} sub={`${closed.length} closed deal${closed.length === 1 ? '' : 's'}`} tone="green" />
         <Stat label="Cattle purchases" value={money(purchases)} sub="paid to sellers" />
         <Stat label="Marketing spend" value={money(spend)} sub={`${spendRows.length} entr${spendRows.length === 1 ? 'y' : 'ies'}`} />
-        <Stat label="Clay's commission" value={money(commission)} sub={fees ? `${money(fees)} finder's fees owed out` : 'from closed deals'} tone="rust" />
+        <Stat label="Clay made" value={money(made)} sub={unknown ? `${unknown} deal${unknown === 1 ? '' : 's'} missing commission or cost` : fees ? `after ${money(fees)} in finder's fees` : 'after costs and fees'} tone="rust" />
       </section>
+      <Card pad={false} title="Sales" right={<span className="muted small">Who bought what, and for how much</span>}>
+        <Table minWidth={760} rows={salesRows}
+          empty={<Empty title="No sales in this period.">Record a sale from a listing ("Record the sale") or move a deal to Paid.</Empty>}
+          cols={[
+            { key: 'd', label: 'Date', w: '11%', render: (d) => shortDate(d.closed_on || String(d.updated_at).slice(0, 10)) },
+            { key: 'what', label: 'Cattle', w: '27%', render: (d) => <TwoLine main={listings.get(d.listing_id)?.name || d.title} sub={listings.get(d.listing_id)?.lot ? `Lot ${listings.get(d.listing_id).lot}` : null} /> },
+            { key: 'who', label: 'Sold to', w: '18%', render: (d) => buyers.get(d.buyer_id)?.name || '—' },
+            { key: 'head', label: 'Head', w: '8%' },
+            { key: 'per', label: 'Per head', w: '11%', render: (d) => (d.head && dealTotal(d) ? money(dealTotal(d) / d.head) : '—') },
+            { key: 'total', label: 'Total', w: '12%', render: (d) => money(dealTotal(d)) },
+            { key: 'made', label: 'Clay made', w: '13%', render: (d) => { const p = dealProfit(d, data); return p === null ? <span className="muted small">—</span> : <strong>{money(p)}</strong>; } },
+          ]} />
+      </Card>
       <Card pad={false} title="Which platforms sell cattle" right={<span className="muted small">Based on where each buyer found Clay</span>}>
         <Table minWidth={620} rows={platforms} rowKey={(r) => r.platform}
           empty={<Empty title="No closed deals or spend in this period.">Close a deal (stage Paid) or log spend to see this.</Empty>}

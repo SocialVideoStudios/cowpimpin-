@@ -326,3 +326,70 @@ button.quick:disabled{opacity:.7;cursor:default}
 .sep{border:0;border-top:1px solid var(--line);margin:14px 0}
 .keybox{display:flex;flex-direction:column;gap:8px;background:#FBF7F0;border:1px dashed #D9C6A6;border-radius:10px;padding:12px}
 .keybox code{font-size:12px;word-break:break-all;background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px}
+
+/* tap-to-pick fields and form sections */
+.form-sec{flex:1 1 100%;display:flex;flex-direction:column;gap:2px;margin:14px 0 -2px;padding-top:14px;border-top:1px solid var(--line)}
+.form-grid>.form-sec:first-child{margin-top:0;padding-top:0;border-top:0}
+.form-sec span{font:800 12px var(--head);letter-spacing:1.5px;text-transform:uppercase;color:var(--rust)}
+.form-sec small{color:var(--muted);font-size:13px}
+.field.pick{display:flex;flex-direction:column;gap:8px}
+.field.pick .chip{height:38px;padding:0 14px}
+.chips.seg .chip.on{background:var(--rust);border-color:var(--rust)}
+
+/* listing panel */
+.lp{display:flex;flex-direction:column;gap:14px}
+.lp .hy-card{margin-bottom:0}
+.btn-row.tight{gap:8px;margin-top:6px}
+.lp-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.lp-l{font:800 12px var(--head);letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);min-width:70px}
+.lp-row.hold{background:#FFF7E8;border:1px solid #EED9AE;border-radius:12px;padding:12px 14px;font-size:14px}
+.lp-box{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:#fff}
+.lp-box.sale{background:#F3F8F2;border-color:#CFE3CB}
+.lp-box.ask{background:#FBEFE6;border-color:#EFCDB6}
+.lp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lp-head h3{margin:0;font:800 15px var(--head)}
+.sale-line{margin:0;font-size:15px}
+.sale-total{margin:6px 0 0;font-size:15px}
+.lp-notes{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;resize:vertical}
+.lp-more summary{cursor:pointer;color:var(--muted);font-size:13px}
+.comps{margin:0;padding-left:18px}
+.interest{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.interest li{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.interest li:first-child{border-top:0}
+.interest .who{display:flex;flex-direction:column}
+.chips.mini .chip{height:30px;padding:0 10px;font-size:12px}
+.chips.seg.mini .chip.on.k-green{background:#2F6B3A;border-color:#2F6B3A}
+.chips.seg.mini .chip.on.k-amber{background:#B7791F;border-color:#B7791F}
+.chips.seg.mini .chip.on.k-gray{background:#6B5E52;border-color:#6B5E52}
+/* send to buyers */
+.send-top{display:flex;align-items:center;gap:12px;margin:8px 0}
+.pick-list{list-style:none;margin:0 0 14px;padding:0;border:1px solid var(--line);border-radius:12px;max-height:320px;overflow:auto}
+.pick-list li{border-top:1px solid var(--line)}
+.pick-list li:first-child{border-top:0}
+.pick-list li.pad{padding:14px}
+.pick-list label{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer}
+.pick-list input[type=checkbox]{width:20px;height:20px;accent-color:var(--rust);flex:none}
+.stars{color:#C08A1E;font-size:12px}
+.send-actions{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 4px}
+.phone-q{list-style:none;margin:10px 0;padding:0}
+.phone-q li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.phone-q li.done{opacity:.6}
+@media (max-width:640px){
+  .send-actions .btn{flex:1 1 100%}
+  .interest li{flex-direction:column;align-items:flex-start}
+}
+
+.warn-text{color:var(--rust);font-weight:700}
+
+/* buyer history */
+.when-line{margin:0 0 8px;font-weight:700;color:var(--ink)}
+.tag-no{background:#FBEFE6;color:#9A3F1C}
+.timeline{list-style:none;margin:14px 0 0;padding:0;border-left:2px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.timeline li{position:relative;padding-left:16px}
+.timeline .tl-dot{position:absolute;left:-7px;top:5px;width:12px;height:12px;border-radius:50%;background:#C9BBA8;border:2px solid #fff}
+.tl-call .tl-dot{background:#2F6B3A}.tl-send .tl-dot{background:var(--rust)}.tl-deal .tl-dot{background:#24518A}.tl-load .tl-dot{background:#5B3489}.tl-lead .tl-dot{background:#C08A1E}
+.tl-what{font-size:14px;line-height:1.4;white-space:pre-wrap}
+@media (max-width:640px){
+  .lp-row.hold{flex-direction:column;align-items:flex-start;gap:6px}
+  .lp-row .lp-l{min-width:0}
+}

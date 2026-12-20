@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, matchLevel } from '../store';
-import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, shortDate, telHref, smsHref, downloadCsv, today } from '../ui';
-import { LEAD_FIELDS, BUYER_FIELDS, TASK_FIELDS } from '../forms';
+import { useAdmin, matchLevel, findDuplicate, lastTalk, buyerRank } from '../store';
+import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, shortDate, telHref, smsHref, downloadCsv, today, money } from '../ui';
+import { LEAD_FIELDS, BUYER_QUICK_FIELDS, TASK_FIELDS } from '../forms';
+import ListingPanel from '../listing-panel';
 import { HY_MANAGE } from '../shared';
 
 const KIND_BADGE = { Match: 'rust', 'Wants a price': 'amber', 'New lead': 'blue', 'Follow-up': 'gray', Seller: 'purple' };
@@ -76,6 +77,13 @@ function Leads() {
   const { data, create, update, say, go } = useAdmin();
   const [edit, setEdit] = useState(null);
   async function toBuyer(l) {
+    const dup = findDuplicate(data.buyers, l);
+    if (dup) {
+      if (confirm(`This looks like ${dup.name}, who's already a buyer. Link this lead to them instead of adding a new buyer?`)) {
+        await update('leads', l.id, { buyer_id: dup.id, status: l.status === 'New' ? 'Called' : l.status });
+        say(`Linked to ${dup.name}.`); go(`/admin/buyers/${dup.id}`); return;
+      }
+    }
     try {
       const wish = { looking_for: l.wants, categories: l.categories || null, town: l.town || null };
       if (l.head) { wish.head_min = Math.max(1, Math.round(l.head * 0.75)); wish.head_max = Math.round(l.head * 1.25); }
@@ -99,7 +107,7 @@ function Leads() {
             { key: 'referrer', label: 'Referred by', w: '13%' },
             { key: 'status', label: 'Status', w: '11%', render: (l) => <Badge kind={l.status === 'New' ? 'rust' : l.status === 'Won' ? 'green' : 'gray'}>{l.status}</Badge> },
             { key: 'when', label: 'When', w: '9%', render: (l) => ago(l.created_at) },
-            { key: 'b', label: '', w: '8%', render: (l) => (l.buyer_id ? <button type="button" className="linkbtn" onClick={() => go(`/admin/buyers/${l.buyer_id}`)}>Buyer</button> : <button type="button" className="linkbtn" onClick={() => toBuyer(l)}>Make buyer</button>) },
+            { key: 'b', label: '', w: '8%', render: (l) => (l.buyer_id ? <button type="button" className="linkbtn" onClick={() => go(`/admin/buyers/${l.buyer_id}`)}>Buyer</button> : findDuplicate(data.buyers, l) ? <button type="button" className="linkbtn" onClick={() => toBuyer(l)}>Link to {findDuplicate(data.buyers, l).name.split(' ')[0]}</button> : <button type="button" className="linkbtn" onClick={() => toBuyer(l)}>Make buyer</button>) },
           ]} />
       </Card>
       {edit && (
@@ -116,9 +124,10 @@ function Leads() {
 function WishLists() {
   const { data, create, say, go } = useAdmin();
   const [adding, setAdding] = useState(false);
+  const [panel, setPanel] = useState(null);
   const [q, setQ] = useState('');
   const fresh = data.listings.filter((l) => l.status === 'Available').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
-  const matches = fresh ? data.buyers.map((b) => ({ b, level: matchLevel(fresh, b) })).filter((m) => m.level).sort((a, b) => (a.level === 'Strong' ? -1 : 1)) : [];
+  const matches = fresh ? data.buyers.map((b) => ({ b, level: matchLevel(fresh, b) })).filter((m) => m.level).sort((a, b) => ((b.level === 'Strong') - (a.level === 'Strong')) || (buyerRank(b.b) - buyerRank(a.b))) : [];
   const onList = new Set(data.tasks.filter((t) => !t.done && t.listing_id === fresh?.id).map((t) => t.buyer_id));
   const countMatches = (b) => data.listings.filter((l) => l.status === 'Available' && matchLevel(l, b)).length;
   const buyers = data.buyers.filter((b) => !q || `${b.name} ${b.looking_for || ''} ${b.categories || ''} ${b.town || ''}`.toLowerCase().includes(q.toLowerCase()));
@@ -136,7 +145,7 @@ function WishLists() {
           <div className="mb-head">
             <span className="eyebrow">Just listed</span>
             <h2>{fresh.name}{fresh.head ? ` · ${fresh.head} hd` : ''}</h2>
-            <span className="mb-sub">{[fresh.bred_to && `Bred to ${fresh.bred_to}`, fresh.calving, fresh.location].filter(Boolean).join(' · ')}</span>
+            <span className="mb-sub">{[fresh.price ? `${fresh.price}${fresh.price_unit ? ` ${fresh.price_unit}` : ''}` : '', fresh.location].filter(Boolean).join(' · ')}</span>
             <span className="mb-count">{matches.length ? `${matches.length} buyer${matches.length > 1 ? 's' : ''} match` : 'No matches yet'}</span>
           </div>
           {matches.length ? (
@@ -154,31 +163,42 @@ function WishLists() {
             </div>
           ) : <p className="mb-empty">Add buyers' wish lists below and matching buyers will show up here.</p>}
           {matches.length > 3 && <p className="mb-more">+ {matches.length - 3} more: {matches.slice(3).map((m) => m.b.name).join(', ')}</p>}
+          {matches.length > 0 && <div><button type="button" className="btn btn-sm btn-onDark" onClick={() => setPanel(fresh)}>Send to buyers…</button></div>}
         </section>
       )}
       <Card pad={false} title="Buyer wish lists" right={<>
         <input type="search" className="search sm" placeholder="Search buyers…" aria-label="Search buyers" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Btn small kind="ghost" disabled={!data.buyers.length} onClick={() => downloadCsv(`cowpimpin-buyers-${today()}.csv`, ['Name', 'Phone', 'Email', 'Town', 'Looking for', 'Categories', 'Head min', 'Head max', 'Haul limit (mi)', 'Freight', 'Pays', 'Source', 'Referred by', 'Notes'], data.buyers.map((b) => [b.name, b.phone, b.email, b.town, b.looking_for, b.categories, b.head_min, b.head_max, b.haul_limit, b.freight, b.pays, b.source, b.referrer, b.notes]))}>Export buyers</Btn>
+        <Btn small kind="ghost" disabled={!data.buyers.length} onClick={() => exportBuyers(data.buyers)}>Export buyers</Btn>
         <Btn small onClick={() => setAdding(true)}>+ Add a buyer</Btn>
       </>}>
         <Table minWidth={860} rows={buyers} onRow={(b) => go(`/admin/buyers/${b.id}`)}
           empty={<Empty title="No buyers yet.">Add the buyers Clay knows, with what they're looking for, so new cattle can be matched to them.</Empty>}
           cols={[
-            { key: 'name', label: 'Buyer', w: '18%', render: (b) => <TwoLine main={<a href={`/admin/buyers/${b.id}`} onClick={(e) => { e.preventDefault(); go(`/admin/buyers/${b.id}`); }}>{b.name}</a>} sub={b.referrer && b.referrer !== 'None' ? `Referred by ${b.referrer}` : b.source} /> },
-            { key: 'looking_for', label: 'Looking for', w: '24%', render: (b) => b.looking_for || b.categories || '—' },
-            { key: 'head', label: 'Head', w: '9%', render: (b) => (b.head_min || b.head_max ? `${b.head_min ?? ''}–${b.head_max ?? ''}` : '—') },
-            { key: 'weight_age', label: 'Weight / age', w: '13%' },
-            { key: 'haul', label: 'Haul limit', w: '10%', render: (b) => (b.haul_limit ? `${b.haul_limit} mi` : '—') },
-            { key: 'pays', label: 'Pays', w: '11%', render: (b) => <Badge kind={b.pays === 'On time' ? 'green' : b.pays === 'Slow' ? 'amber' : 'gray'}>{b.pays || 'New'}</Badge> },
-            { key: 'm', label: 'Matches', w: '15%', render: (b) => { const n = countMatches(b); return <Badge kind={n ? 'green' : 'gray'}>{n ? `${n} listing${n > 1 ? 's' : ''}` : 'None yet'}</Badge>; } },
+            { key: 'name', label: 'Buyer', w: '24%', render: (b) => <TwoLine main={<><a href={`/admin/buyers/${b.id}`} onClick={(e) => { e.preventDefault(); go(`/admin/buyers/${b.id}`); }}>{b.name}</a>{Number(b.rating) ? <span className="stars"> {'★'.repeat(Number(b.rating))}</span> : null}</>} sub={[b.buyer_type, b.town].filter(Boolean).join(' · ') || (b.referrer && b.referrer !== 'None' ? `Referred by ${b.referrer}` : b.source)} /> },
+            { key: 'looking_for', label: 'Wants', w: '30%', render: (b) => <TwoLine main={b.categories || b.looking_for || '—'} sub={[b.head_min || b.head_max ? `${b.head_min ?? '?'}–${b.head_max ?? '?'} hd` : '', b.max_price ? `up to ${money(b.max_price)}/hd` : '', b.need_by && b.need_by !== 'Just looking' ? (b.need_by === 'By a date' && b.need_date ? `by ${shortDate(b.need_date)}` : b.need_by.toLowerCase()) : ''].filter(Boolean).join(' · ')} /> },
+            { key: 'status', label: 'Status', w: '14%', render: (b) => <Badge kind={b.status === 'Paused' ? 'amber' : b.status === 'Done' ? 'gray' : 'green'}>{b.status || 'Active'}</Badge> },
+            { key: 'talk', label: 'Last talked', w: '14%', render: (b) => <span className={/months/.test(lastTalk(b)) ? 'warn-text' : ''}>{lastTalk(b)}</span> },
+            { key: 'm', label: 'Matches', w: '18%', render: (b) => { const n = countMatches(b); return <Badge kind={n ? 'green' : 'gray'}>{n ? `${n} listing${n > 1 ? 's' : ''}` : 'None yet'}</Badge>; } },
           ]} />
       </Card>
       {adding && (
-        <Modal title="Add a buyer" onClose={() => setAdding(false)} wide>
-          <RecordForm fields={BUYER_FIELDS} initial={{ referrer: 'None', pays: 'New' }} onCancel={() => setAdding(false)} submitLabel="Add buyer"
-            onSubmit={async (v) => { const b = await create('buyers', v); say('Buyer added.'); setAdding(false); go(`/admin/buyers/${b.id}`); }} />
+        <Modal title="Add a buyer" onClose={() => setAdding(false)}>
+          <p className="muted small">Just the basics. Add the rest on their page whenever you have it.</p>
+          <RecordForm fields={BUYER_QUICK_FIELDS} initial={{ status: 'Active' }} onCancel={() => setAdding(false)} submitLabel="Add buyer"
+            onSubmit={async (v) => {
+              const dup = findDuplicate(data.buyers, v);
+              if (dup && confirm(`${dup.name} is already on file${dup.phone ? ` (${dup.phone})` : ''}. Open their page instead?`)) { setAdding(false); go(`/admin/buyers/${dup.id}`); return; }
+              const b = await create('buyers', { referrer: 'None', pays: 'New', status: 'Active', ...v }); say('Buyer added.'); setAdding(false); go(`/admin/buyers/${b.id}`);
+            }} />
         </Modal>
       )}
+      {panel && <ListingPanel listing={panel} onClose={() => setPanel(null)} />}
     </>
   );
+}
+
+function exportBuyers(buyers) {
+  downloadCsv(`cowpimpin-buyers-${today()}.csv`,
+    ['Name', 'Phone', 'Email', 'Town', 'Status', 'Buyer type', 'Months', 'Needs cattle', 'Need by', 'Kinds of cattle', 'Head min', 'Head max', 'Pays up to (per head)', 'Breeds they like', "Breeds they won't take", 'Anything else', 'Operation', 'Rating', 'Best way to reach', 'Best time', 'Last talked', 'Pays', 'Haul limit (mi)', 'Freight', 'Source', 'Referred by', 'No texts'],
+    buyers.map((b) => [b.name, b.phone, b.email, b.town, b.status, b.buyer_type, b.months, b.need_by, b.need_date ? String(b.need_date).slice(0, 10) : '', b.categories, b.head_min, b.head_max, b.max_price, b.breeds_ok, b.breeds_no, b.looking_for, b.operation, b.rating, b.contact_pref, b.best_time, b.last_contact ? String(b.last_contact).slice(0, 10) : '', b.pays, b.haul_limit, b.freight, b.source, b.referrer, b.no_texts ? 'Yes' : '']));
 }
