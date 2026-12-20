@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Got cattle to sell? | CowPimpin'</title>
+<meta name="description" content="Tell Clay Nohavitza what cattle you have to sell and he'll give you a call.">
+<link rel="canonical" href="__SITE_URL__/sell">
+<meta property="og:title" content="Got cattle to sell? Tell Clay.">
+<meta property="og:url" content="__SITE_URL__/sell">
+<meta property="og:image" content="__SITE_URL__/og-image.jpg">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@600;700;800&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<style>
+  body{background:var(--cream)}
+  .sell-page{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+  .sell-head{background:var(--ink);color:#fff;padding:28px 22px 24px}
+  .sell-head .logo{margin-bottom:18px}
+  .sell-head h1{font-size:34px}
+  .sell-head p{color:#E7DCCF;margin-top:8px}
+  .sell-body{padding:22px}
+  .kinds{display:flex;flex-wrap:wrap;gap:8px}
+  .kinds label{flex-direction:row!important;align-items:center;gap:8px;font:400 15px var(--body)!important;border:1px solid #D6CCBE;border-radius:999px;padding:10px 16px;background:#fff;cursor:pointer}
+  .kinds input{accent-color:var(--rust);margin:0}
+  .back{display:inline-block;margin:18px 22px 40px;font:700 13px var(--head);letter-spacing:2px;text-transform:uppercase;color:var(--rust);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="sell-page">
+  <header class="sell-head">
+    <a href="/" class="logo" aria-label="CowPimpin' home"><img src="img/bull-light.png" alt="" width="240" height="134"><span class="logo-text"><span class="logo-word">COWPIMPIN'</span><span class="logo-est">Est. 2000 · El Campo, TX</span></span></a>
+    <h1>Got cattle to sell?</h1>
+    <p>Tell me what you have and I'll give you a call. Or call or text me at <a href="tel:+19795416703" style="color:#F2B48F">(979) 541-6703</a>.</p>
+  </header>
+  <div class="sell-body">
+    <form class="form" id="sellForm" data-champion-form="contact" novalidate>
+      <input type="hidden" name="form" value="sell">
+      <input type="hidden" name="looking_to" value="Sell cattle">
+      <div class="field-row">
+        <label>Your name<input name="name" autocomplete="name" required></label>
+        <label>Phone<input name="phone" type="tel" autocomplete="tel" required></label>
+      </div>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <fieldset>
+        <legend>What kind?</legend>
+        <div class="kinds">
+          <label><input type="radio" name="kind" value="Bred cows" checked> Bred cows</label>
+          <label><input type="radio" name="kind" value="Pairs"> Pairs</label>
+          <label><input type="radio" name="kind" value="Bred heifers"> Bred heifers</label>
+          <label><input type="radio" name="kind" value="Open heifers"> Open heifers</label>
+          <label><input type="radio" name="kind" value="Steers"> Steers</label>
+          <label><input type="radio" name="kind" value="Bulls"> Bulls</label>
+        </div>
+      </fieldset>
+      <div class="field-row">
+        <label>How many head<input name="head" inputmode="numeric" placeholder="e.g. 25"></label>
+        <label>Average weight<input name="weight" placeholder="lb"></label>
+      </div>
+      <label>Where are they?<input name="location" placeholder="Town, TX"></label>
+      <label>Anything else Clay should know?<textarea name="message" rows="4" placeholder="Age, breed, bred to, calving window… Text Clay photos or video anytime."></textarea></label>
+      <input type="text" name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
+      <button type="submit" class="btn btn-rust btn-full">Send to Clay</button>
+      <p class="form-msg" id="sellMsg" role="status"></p>
+    </form>
+  </div>
+  <a href="/" class="back">← Back to CowPimpin'</a>
+</div>
+<script>
+(function () {
+  var form = document.getElementById('sellForm'), msg = document.getElementById('sellMsg');
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!form.checkValidity()) { msg.style.color = '#9A3F1C'; msg.textContent = 'Please add your name, phone and email.'; var bad = form.querySelector(':invalid'); if (bad) bad.focus(); return; }
+    var btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Sending…';
+    fetch('/api/public/inquiry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form).entries())) })
+      .then(function (r) { if (!r.ok) throw 0; msg.style.color = '#2F6B3A'; msg.textContent = "Got it! Clay will give you a call. Text him photos at (979) 541-6703."; form.reset(); })
+      .catch(function () { msg.style.color = '#9A3F1C'; msg.textContent = "That didn't go through. Please call or text Clay at (979) 541-6703."; })
+      .finally(function () { btn.disabled = false; btn.textContent = 'Send to Clay'; });
+  });
+})();
+</script>
+</body>
+</html>

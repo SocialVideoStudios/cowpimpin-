@@ -1,0 +1,226 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { Ctx, api, TABLE_NAMES } from './store';
+import { Btn, Toast } from './ui';
+import Dashboard from './screens/Dashboard';
+import Listings from './screens/Listings';
+import Buyers from './screens/Buyers';
+import BuyerProfile from './screens/BuyerProfile';
+import Sellers from './screens/Sellers';
+import Deals from './screens/Deals';
+import Money from './screens/Money';
+import Tools from './screens/Tools';
+import Settings from './screens/Settings';
+
+const ICON = {
+  dashboard: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  listings: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
+  buyers: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6',
+  sellers: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
+  deals: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18',
+  money: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
+  tools: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
+  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
+};
+const Icon = ({ d }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+
+export default function AdminApp() {
+  const [auth, setAuth] = useState({ state: 'loading' });
+  const check = useCallback(async () => {
+    try {
+      const r = await api('/api/auth');
+      setAuth(r.needsSetup ? { state: 'setup' } : r.user ? { state: 'in', user: r.user } : { state: 'login' });
+    } catch (e) {
+      setAuth({ state: 'down', error: e.message });
+    }
+  }, []);
+  useEffect(() => { check(); }, [check]);
+
+  if (auth.state === 'loading') return <div className="gate"><p className="muted">Loading…</p></div>;
+  if (auth.state === 'down') return <DbDown msg={auth.error} retry={check} />;
+  if (auth.state === 'setup' || auth.state === 'login') return <Gate mode={auth.state} onDone={(user) => setAuth({ state: 'in', user })} />;
+  return <Shell user={auth.user} onSignOut={() => setAuth({ state: 'login' })} />;
+}
+
+function DbDown({ msg, retry }) {
+  return (
+    <div className="gate">
+      <div className="gate-card">
+        <Brand dark />
+        <h1>The database isn't available</h1>
+        <p className="muted">{msg || 'The admin can’t reach its database right now.'} The public website still works. Try again in a minute.</p>
+        <Btn onClick={retry}>Try again</Btn>
+      </div>
+    </div>
+  );
+}
+
+function Brand({ dark }) {
+  return (
+    <div className={`brand ${dark ? 'brand-dark' : ''}`}>
+      <span className="brand-mark"><img src="/img/mark-light.png" alt="" width="30" height="16" /></span>
+      <span className="brand-txt"><span className="brand-name">COWPIMPIN'</span><span className="brand-sub">Admin</span></span>
+    </div>
+  );
+}
+
+function Gate({ mode, onDone }) {
+  const setup = mode === 'setup';
+  const [v, setV] = useState({ name: '', email: '', password: '', password2: '' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setV((p) => ({ ...p, [k]: e.target.value }));
+  async function submit(e) {
+    e.preventDefault();
+    setErr('');
+    if (setup && v.password !== v.password2) { setErr("The passwords don't match."); return; }
+    setBusy(true);
+    try {
+      const r = await api('/api/auth', { method: 'POST', body: { action: setup ? 'setup' : 'login', ...v } });
+      onDone(r.user);
+    } catch (x) { setErr(x.message); setBusy(false); }
+  }
+  return (
+    <div className="gate">
+      <form className="gate-card form" onSubmit={submit} data-champion-form="off" noValidate>
+        <Brand dark />
+        <h1>{setup ? 'Set up the owner account' : 'Sign in'}</h1>
+        <p className="muted">{setup ? 'This is the first sign-in. The owner can add Dawn, Laura, Stella, Kayla and the rest of the team in Settings.' : 'CowPimpin’ team admin.'}</p>
+        {setup && <label className="field"><span className="field-l">Your name</span><input value={v.name} onChange={set('name')} autoComplete="name" required /></label>}
+        <label className="field"><span className="field-l">Email</span><input type="email" value={v.email} onChange={set('email')} autoComplete="username" required /></label>
+        <label className="field"><span className="field-l">Password</span><input type="password" value={v.password} onChange={set('password')} autoComplete={setup ? 'new-password' : 'current-password'} required />{setup && <small>At least 10 characters.</small>}</label>
+        {setup && <label className="field"><span className="field-l">Password again</span><input type="password" value={v.password2} onChange={set('password2')} autoComplete="new-password" required /></label>}
+        {err && <p className="form-err" role="alert">{err}</p>}
+        <button className="btn btn-primary btn-full" type="submit" disabled={busy}>{busy ? 'One moment…' : setup ? 'Create owner account' : 'Sign in'}</button>
+        {!setup && <p className="muted small">Forgot your password? Ask the owner to reset it in Settings › Team.</p>}
+      </form>
+    </div>
+  );
+}
+
+const NAV = [
+  { group: 'Inventory', items: [{ id: 'dashboard', label: 'Dashboard', href: '/admin' }, { id: 'listings', label: 'Listings' }] },
+  { group: 'People', items: [{ id: 'buyers', label: 'Buyers' }, { id: 'sellers', label: 'Sellers' }] },
+  { group: 'Business', items: [{ id: 'deals', label: 'Deals' }, { id: 'money', label: 'Money' }] },
+  { group: 'Admin', items: [{ id: 'tools', label: 'Tools' }, { id: 'settings', label: 'Settings' }] },
+];
+
+function Shell({ user, onSignOut }) {
+  const path = usePathname();
+  const router = useRouter();
+  const parts = path.replace(/^\/admin\/?/, '').split('/').filter(Boolean);
+  const section = parts[0] || 'dashboard';
+  const subId = parts[1] ? parseInt(parts[1], 10) : null;
+
+  const [data, setData] = useState(() => Object.fromEntries(TABLE_NAMES.map((t) => [t, []])));
+  const [settings, setSettings] = useState({});
+  const [loaded, setLoaded] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
+  const [toast, setToast] = useState(null);
+  const [menu, setMenu] = useState(false);
+
+  const say = useCallback((text, bad = false) => {
+    setToast({ text, bad });
+    clearTimeout(globalThis.__cpToast);
+    globalThis.__cpToast = setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const reload = useCallback(async (table) => {
+    const r = await api(`/api/data/${table}`);
+    setData((p) => ({ ...p, [table]: r.rows }));
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    try {
+      const results = await Promise.all(TABLE_NAMES.map((t) => api(`/api/data/${t}`)));
+      setData(Object.fromEntries(TABLE_NAMES.map((t, i) => [t, results[i].rows])));
+      const s = await api('/api/settings');
+      setSettings(s.settings);
+      setLoaded(true);
+      setLoadErr('');
+    } catch (e) {
+      if (e.status === 401) onSignOut(); else setLoadErr(e.message);
+    }
+  }, [onSignOut]);
+  useEffect(() => { loadAll(); }, [loadAll]);
+
+  const value = useMemo(() => {
+    const handle = (e) => { if (e.status === 401) onSignOut(); throw e; };
+    const upsertLocal = (table, row) => setData((p) => {
+      const list = p[table] || [];
+      const i = list.findIndex((x) => x.id === row.id);
+      return { ...p, [table]: i >= 0 ? list.map((x) => (x.id === row.id ? row : x)) : [row, ...list] };
+    });
+    return {
+      user, data, settings, say, reload, loadAll,
+      go: (href) => { setMenu(false); router.push(href); },
+      create: async (table, obj) => { try { const r = await api(`/api/data/${table}`, { method: 'POST', body: obj }); upsertLocal(table, r.row); return r.row; } catch (e) { return handle(e); } },
+      update: async (table, id, obj) => { try { const r = await api(`/api/data/${table}/${id}`, { method: 'PATCH', body: obj }); upsertLocal(table, r.row); return r.row; } catch (e) { return handle(e); } },
+      remove: async (table, id) => { try { await api(`/api/data/${table}/${id}`, { method: 'DELETE', body: {} }); setData((p) => ({ ...p, [table]: p[table].filter((x) => x.id !== id) })); } catch (e) { return handle(e); } },
+      saveSetting: async (key, val) => { await api('/api/settings', { method: 'PUT', body: { key, value: val } }); setSettings((p) => ({ ...p, [key]: val })); },
+    };
+  }, [user, data, settings, say, reload, loadAll, router, onSignOut]);
+
+  const counts = {
+    listings: data.listings.length || '',
+    buyers: (data.tasks.filter((t) => !t.done).length + data.leads.filter((l) => l.status === 'New').length) || '',
+    sellers: data.submissions.filter((s) => s.status === 'New').length || '',
+  };
+  const badge = { listings: counts.listings, buyers: counts.buyers ? `${counts.buyers} to call` : '', sellers: counts.sellers ? `${counts.sellers} new` : '' };
+
+  async function signOut() {
+    await api('/api/auth', { method: 'POST', body: { action: 'logout' } }).catch(() => {});
+    onSignOut();
+  }
+
+  let screen;
+  if (!loaded) screen = loadErr ? <div className="card pad"><h2>Couldn't load the admin</h2><p className="muted">{loadErr}</p><Btn onClick={loadAll}>Try again</Btn></div> : <p className="muted">Loading…</p>;
+  else if (section === 'listings') screen = <Listings />;
+  else if (section === 'buyers' && subId) screen = <BuyerProfile id={subId} />;
+  else if (section === 'buyers') screen = <Buyers />;
+  else if (section === 'sellers') screen = <Sellers />;
+  else if (section === 'deals') screen = <Deals />;
+  else if (section === 'money') screen = <Money />;
+  else if (section === 'tools') screen = <Tools />;
+  else if (section === 'settings') screen = <Settings onSignOut={signOut} />;
+  else screen = <Dashboard />;
+
+  return (
+    <Ctx.Provider value={value}>
+      <div className="app">
+        <aside className={`side${menu ? ' open' : ''}`}>
+          <div className="side-top">
+            <Brand />
+            <button type="button" className="menu-btn" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>{menu ? 'Close' : 'Menu'}</button>
+          </div>
+          <Link href="/admin/listings?add=1" className="quick" onClick={() => setMenu(false)}>+ Quick add listing</Link>
+          <nav className="nav" aria-label="Admin">
+            {NAV.map((g) => (
+              <div key={g.group} className="nav-group">
+                <span className="nav-label">{g.group}</span>
+                {g.items.map((it) => (
+                  <Link key={it.id} href={it.href || `/admin/${it.id}`} className={`nav-link${section === it.id ? ' on' : ''}`} aria-current={section === it.id ? 'page' : undefined} onClick={() => setMenu(false)}>
+                    <Icon d={ICON[it.id]} />
+                    <span>{it.label}</span>
+                    {badge[it.id] ? <span className={`nav-badge${it.id !== 'listings' ? ' hot' : ''}`}>{badge[it.id]}</span> : null}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className="me">
+            <span className="avatar">{user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>
+            <span className="me-txt"><span className="me-name">{user.name}</span><span className="me-role">{user.role[0].toUpperCase() + user.role.slice(1)}</span></span>
+            <button type="button" className="signout" onClick={signOut}>Sign out</button>
+          </div>
+        </aside>
+        <main className="main">{screen}</main>
+      </div>
+      <Toast msg={toast} />
+    </Ctx.Provider>
+  );
+}

@@ -1,0 +1,161 @@
+'use client';
+import { useState } from 'react';
+import { useAdmin, byId, STAGES, dealTotal, referralFee } from '../store';
+import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Field, money, shortDate, today } from '../ui';
+import { dealFields, loadFields } from '../forms';
+
+const STAGE_DOT = { Offer: '#8A7B6E', Deposit: '#C08A1E', Paperwork: '#24518A', Shipped: '#5B3489', Paid: '#2F6B3A' };
+
+export default function Deals() {
+  const { data } = useAdmin();
+  const initial = typeof window !== 'undefined' ? new URLSearchParams(location.search).get('tab') : null;
+  const [tab, setTab] = useState(initial === 'deliveries' ? 'deliveries' : 'board');
+  const [edit, setEdit] = useState(null);
+  const upcoming = data.loads.filter((l) => l.status !== 'Delivered').length;
+  return (
+    <>
+      <PageHead title="Deals" sub="Every sale from handshake to paid. Nothing stalls in between." actions={<Btn onClick={() => setEdit({})}>+ Start a deal</Btn>} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'board', label: 'Board' }, { id: 'deliveries', label: 'Deliveries', count: upcoming ? `${upcoming} coming up` : '' }]} />
+      {tab === 'board' ? <Board onOpen={setEdit} /> : <Deliveries />}
+      {edit && <DealEditor deal={edit.id ? edit : null} onClose={() => setEdit(null)} />}
+    </>
+  );
+}
+
+function Board({ onOpen }) {
+  const { data } = useAdmin();
+  const buyers = byId(data.buyers);
+  if (!data.deals.length) return <Card><Empty title="No deals yet." action={<Btn onClick={() => onOpen({})}>+ Start a deal</Btn>}>Start a deal when a buyer says yes. Track deposit, papers, shipping and payment here.</Empty></Card>;
+  return (
+    <section className="board" aria-label="Deal stages">
+      {STAGES.map((s) => {
+        const list = data.deals.filter((d) => d.stage === s);
+        return (
+          <div key={s} className="board-col">
+            <div className="board-head"><span className="dot" style={{ background: STAGE_DOT[s] }} />{s}<span className="board-n">{list.length}</span></div>
+            {list.length ? list.map((d) => {
+              const papers = Array.isArray(d.papers) ? d.papers : [];
+              const done = papers.filter((p) => p.done).length;
+              return (
+                <button key={d.id} type="button" className="deal-card" onClick={() => onOpen(d)}>
+                  <strong>{d.title}</strong>
+                  <span className="muted small">{[buyers.get(d.buyer_id)?.name, d.head ? `${d.head} hd` : ''].filter(Boolean).join(' · ') || '—'}</span>
+                  <span className="deal-amt">{d.price ? money(dealTotal(d)) : 'No price yet'}</span>
+                  {s === 'Deposit' && !d.deposit_paid && d.deposit_due && <Badge kind="amber">Deposit due {shortDate(d.deposit_due)}</Badge>}
+                  {s === 'Paperwork' && papers.length > 0 && <span className="muted small">{done} of {papers.length} papers in</span>}
+                </button>
+              );
+            }) : <div className="board-empty">{s === 'Paid' ? 'Closed deals land here.' : 'None'}</div>}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function DealEditor({ deal, onClose }) {
+  const { data, settings, create, update, remove, say } = useAdmin();
+  const [stage, setStage] = useState(deal?.stage || 'Offer');
+  const checklist = settings.paperwork_checklist || [];
+  const [papers, setPapers] = useState(() => {
+    const have = Array.isArray(deal?.papers) ? deal.papers : [];
+    const names = new Set(have.map((p) => p.name));
+    return [...have, ...checklist.filter((n) => !names.has(n)).map((n) => ({ name: n, done: false }))];
+  });
+  const [draft, setDraft] = useState(deal || {});
+  const total = dealTotal(draft);
+  const fee = referralFee(draft);
+
+  async function save(v) {
+    const body = { ...v, papers };
+    if (body.stage === 'Paid' && !body.closed_on) body.closed_on = today();
+    if (deal) await update('deals', deal.id, body); else await create('deals', body);
+    say('Deal saved.');
+    onClose();
+  }
+  const fields = dealFields(data.listings, data.buyers);
+  return (
+    <Modal title={deal ? deal.title : 'Start a deal'} onClose={onClose} wide>
+      <div className="deal-sum">
+        <div><span className="muted small">Sale total</span><strong>{total ? money(total) : '—'}</strong></div>
+        <div><span className="muted small">Balance after deposit</span><strong>{total ? money(total - (Number(draft.deposit) || 0)) : '—'}</strong></div>
+        <div><span className="muted small">Finder's fee</span><strong>{fee ? `${draft.head} × $50 = ${money(fee)}` : 'None'}</strong></div>
+        <div><span className="muted small">Stage</span><strong>{stage}</strong></div>
+      </div>
+      <FormWatcher fields={fields} initial={deal || { stage: 'Offer', priced_by: 'Per head', referrer: 'None' }} onChange={(v) => { setDraft(v); setStage(v.stage); }}
+        onSubmit={save} onCancel={onClose}
+        extra={(
+          <fieldset className="papers">
+            <legend>Paperwork</legend>
+            {papers.map((p, i) => (
+              <label key={p.name} className="field check"><input type="checkbox" checked={!!p.done} onChange={(e) => setPapers((list) => list.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)))} /><span>{p.name}</span></label>
+            ))}
+            <p className="muted small">Clay and Laura set this checklist in Settings. Papers needed vary by state.</p>
+          </fieldset>
+        )}
+        danger={deal ? <Btn kind="danger" onClick={async () => { if (confirm('Delete this deal? Its loads go too.')) { await remove('deals', deal.id); say('Deal deleted.'); onClose(); } }}>Delete</Btn> : null} />
+    </Modal>
+  );
+}
+
+// RecordForm that reports its values as they change (for the live totals above).
+function FormWatcher({ fields, initial, onChange, onSubmit, onCancel, extra, danger }) {
+  const [v, setV] = useState(() => Object.fromEntries(fields.map((f) => [f.k, initial[f.k] ?? (f.type === 'check' ? false : f.default ?? '')])));
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k, val) => setV((p) => { const n = { ...p, [k]: val }; onChange(n); return n; });
+  async function submit(e) {
+    e.preventDefault();
+    for (const f of fields) if (f.req && !v[f.k]) { setErr(`${f.label} is required.`); return; }
+    setBusy(true); setErr('');
+    try { await onSubmit(v); } catch (x) { setErr(x.message); setBusy(false); }
+  }
+  return (
+    <form onSubmit={submit} className="form" data-champion-form="off" noValidate>
+      <div className="form-grid">{fields.map((f) => <Field key={f.k} f={f} value={v[f.k]} onChange={(val) => set(f.k, val)} />)}</div>
+      {extra}
+      {err && <p className="form-err" role="alert">{err}</p>}
+      <div className="form-actions">{danger}<span className="spacer" /><Btn kind="ghost" onClick={onCancel}>Cancel</Btn><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save deal'}</button></div>
+    </form>
+  );
+}
+
+function Deliveries() {
+  const { data, settings, create, update, remove, say, go } = useAdmin();
+  const [edit, setEdit] = useState(null);
+  const deals = byId(data.deals);
+  const buyers = byId(data.buyers);
+  const terms = settings.deal_terms || {};
+  const T = [['Deposit', terms.deposit], ['Weighing', terms.weighing], ['Death loss in transit', terms.death_loss], ['Pickup', terms.pickup], ['Paperwork', terms.paperwork]];
+  return (
+    <>
+      <Card pad={false} title="Loads" right={<Btn small kind="ghost" onClick={() => setEdit({})}>+ Schedule a load</Btn>}>
+        <Table minWidth={900} rows={data.loads} onRow={(l) => setEdit(l)}
+          empty={<Empty title="No loads scheduled.">Schedule pickups with the trucker, miles, freight and papers.</Empty>}
+          cols={[
+            { key: 'when', label: 'When', w: '12%', render: (l) => <TwoLine main={shortDate(l.pickup_date)} sub={l.pickup_time} /> },
+            { key: 'load', label: 'Load', w: '22%', render: (l) => { const d = deals.get(l.deal_id); return <TwoLine main={d?.title || '—'} sub={[l.head_loaded ? `${l.head_loaded} hd` : d?.head ? `${d.head} hd` : '', buyers.get(d?.buyer_id)?.name].filter(Boolean).join(' · ')} />; } },
+            { key: 'route', label: 'Route', w: '20%', render: (l) => [l.route_from, l.route_to].filter(Boolean).join(' → ') || '—' },
+            { key: 'trucker', label: 'Trucker', w: '13%' },
+            { key: 'dist', label: 'Distance', w: '13%', render: (l) => <TwoLine main={l.miles ? `${l.miles} mi` : '—'} sub={l.freight ? `${money(l.freight)} freight` : null} /> },
+            { key: 'papers', label: 'Papers', w: '9%', render: (l) => { const p = deals.get(l.deal_id)?.papers || []; const n = p.filter((x) => x.done).length; return p.length ? <Badge kind={n === p.length ? 'green' : 'amber'}>{n} of {p.length}</Badge> : '—'; } },
+            { key: 'status', label: 'Status', w: '11%', render: (l) => <Badge kind={l.status === 'Delivered' ? 'green' : l.status === 'Loaded' ? 'purple' : 'blue'}>{l.status}</Badge> },
+          ]} />
+      </Card>
+      <Card title="Deal terms" right={<Badge kind="blue">Standard · added to every deal</Badge>}>
+        <div className="terms">
+          {T.map(([k, v]) => <div key={k}><span className="term-k">{k}</span><span className="term-v">{v || <em className="muted">Not set yet</em>}</span></div>)}
+        </div>
+        <button type="button" className="linkbtn" onClick={() => go('/admin/settings?tab=terms')}>Edit terms in Settings</button>
+      </Card>
+      {edit && (
+        <Modal title={edit.id ? 'Edit load' : 'Schedule a load'} onClose={() => setEdit(null)} wide>
+          <RecordForm fields={loadFields(data.deals)} initial={edit.id ? edit : { status: 'Scheduled', route_from: 'Wharton, TX' }} onCancel={() => setEdit(null)} submitLabel="Save load"
+            danger={edit.id ? <Btn kind="danger" onClick={async () => { await remove('loads', edit.id); setEdit(null); }}>Delete</Btn> : null}
+            onSubmit={async (v) => { if (edit.id) await update('loads', edit.id, v); else await create('loads', v); say('Load saved.'); setEdit(null); }} />
+        </Modal>
+      )}
+    </>
+  );
+}
+

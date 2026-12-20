@@ -1,0 +1,121 @@
+'use client';
+import { useState } from 'react';
+import { useAdmin, monthStart } from '../store';
+import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago } from '../ui';
+import { StatusPicker, ListingEditor, copyListingLink } from '../shared';
+import { LEAD_FIELDS } from '../forms';
+
+export default function Dashboard() {
+  const { data, user, update, create, say, go } = useAdmin();
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [adding, setAdding] = useState(false);
+  const [logLead, setLogLead] = useState(false);
+
+  const L = data.listings;
+  const ms = monthStart();
+  const sold = L.filter((l) => l.status === 'Sold' && l.sold_date && String(l.sold_date).slice(0, 10) >= ms);
+  const stillPosted = L.filter((l) => l.status === 'Sold' && l.still_posted);
+  const toCall = [
+    ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, name: t.person, why: t.kind || 'Follow-up', note: t.reason, at: t.created_at })),
+    ...data.leads.filter((l) => l.status === 'New').map((l) => ({ key: `l${l.id}`, name: l.name, why: 'New lead', note: [l.wants, l.source].filter(Boolean).join(' · '), at: l.created_at })),
+  ];
+  const waitingPrice = data.tasks.filter((t) => !t.done && t.kind === 'Wants a price').length;
+
+  const shown = L.filter((l) => (filter === 'All' || l.status === filter) && (!q || `${l.name} ${l.details || ''} ${l.category || ''}`.toLowerCase().includes(q.toLowerCase())));
+
+  const bySource = {};
+  for (const l of data.leads) bySource[l.source || 'Other'] = (bySource[l.source || 'Other'] || 0) + 1;
+  const sources = Object.entries(bySource).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxS = Math.max(1, ...sources.map((s) => s[1]));
+
+  async function markPulled() {
+    try {
+      await Promise.all(stillPosted.map((l) => update('listings', l.id, { still_posted: false })));
+      say('Marked as pulled from social.');
+    } catch (e) { say(e.message, true); }
+  }
+
+  const first = user.name.split(/\s+/)[0];
+  return (
+    <>
+      <PageHead title={`Mornin', ${first}`} sub="Here's what Clay has on the books today."
+        actions={<>
+          <input type="search" className="search" placeholder="Search listings…" aria-label="Search listings" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Btn onClick={() => setLogLead(true)}>+ Log a lead</Btn>
+        </>} />
+
+      <section className="stats4" aria-label="At a glance">
+        <Stat label="Available" value={L.filter((l) => l.status === 'Available').length} sub="groups live" tone="green" />
+        <Stat label="Pending" value={L.filter((l) => l.status === 'Pending').length} sub="awaiting delivery" tone="amber" />
+        <Stat label="Sold this month" value={sold.length} sub={`${sold.reduce((a, l) => a + (Number(l.head) || 0), 0)} head`} />
+        <Stat label="Buyers to call" value={toCall.length} sub={waitingPrice ? `${waitingPrice} waiting on a price` : 'call list'} tone="rust" />
+      </section>
+
+      {stillPosted.length > 0 && (
+        <div className="alert" role="alert">
+          <span><strong>{stillPosted.length} sold group{stillPosted.length > 1 ? 's' : ''} still posted</strong> on social: {stillPosted.map((l) => l.name).join(', ')}. Pull the posts, then mark them done.</span>
+          <button type="button" className="linkbtn" onClick={markPulled}>Mark pulled</button>
+        </div>
+      )}
+
+      <div className="row">
+        <Card className="grow" pad={false} title="Listings" right={
+          <div className="chips">
+            {['All', 'Available', 'Pending', 'Sold'].map((f) => (
+              <button key={f} type="button" className={`chip${filter === f ? ' on' : ''}`} onClick={() => setFilter(f)}>{f === 'All' ? `All ${L.length}` : f}</button>
+            ))}
+          </div>}>
+          <Table minWidth={620} rows={shown.slice(0, 8)}
+            empty={<Empty title={L.length ? 'Nothing matches.' : 'No listings yet.'} action={!L.length && <Btn onClick={() => setAdding(true)}>+ Add the first listing</Btn>}>{L.length ? 'Try another filter or search.' : 'Add a group, or import a sale catalog in Tools.'}</Empty>}
+            cols={[
+              { key: 'name', label: 'Group', w: '38%', render: (l) => <TwoLine main={l.name} sub={[l.category, l.details].filter(Boolean).join(' · ')} /> },
+              { key: 'head', label: 'Head', w: '9%' },
+              { key: 'price', label: 'Price', w: '17%', render: (l) => (l.price ? `${l.price}${l.price_unit ? ` ${l.price_unit}` : ''}` : '—') },
+              { key: 'status', label: 'Status', w: '20%', render: (l) => <StatusPicker listing={l} /> },
+              { key: 'link', label: 'Link', w: '16%', render: (l) => <button type="button" className="linkbtn" onClick={() => copyListingLink(l, say)}>Copy</button> },
+            ]} />
+          {shown.length > 8 && <div className="card-foot"><button type="button" className="linkbtn" onClick={() => go('/admin/listings')}>See all {shown.length} listings →</button></div>}
+        </Card>
+
+        <Card className="narrow" pad={false} title="To call today" right={<button type="button" className="linkbtn" onClick={() => go('/admin/buyers')}>See all{toCall.length ? ` ${toCall.length}` : ''}</button>}>
+          {toCall.length ? (
+            <ul className="list">
+              {toCall.slice(0, 4).map((c) => (
+                <li key={c.key} className="list-item">
+                  <div className="li-top"><strong>{c.name}</strong><Badge kind={c.why === 'Match' ? 'rust' : c.why === 'Wants a price' ? 'amber' : c.why === 'New lead' ? 'blue' : 'gray'}>{c.why}</Badge></div>
+                  <span className="muted small">{c.note || ago(c.at)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <Empty title="Nobody to call right now.">New leads and buyer matches show up here.</Empty>}
+        </Card>
+      </div>
+
+      <section className="two-col">
+        <Card title="Leads by source">
+          {sources.length ? (
+            <div className="bars">
+              {sources.map(([s, n]) => (
+                <div className="bar" key={s}><span className="bar-l" title={s}>{s}</span><span className="bar-t"><span className="bar-f" style={{ width: `${(n / maxS) * 100}%` }} /></span><span className="bar-n">{n}</span></div>
+              ))}
+            </div>
+          ) : <p className="muted">Once leads come in, you'll see which platforms bring buyers.</p>}
+        </Card>
+        <div className="card pad dark-card">
+          <h2>New cattle in?</h2>
+          <p>Add the group now. Buyers whose wish lists match will show up on the Buyers page so Clay can call them first.</p>
+          <div><Btn onClick={() => setAdding(true)}>+ Add a listing</Btn></div>
+        </div>
+      </section>
+
+      {adding && <ListingEditor onClose={() => setAdding(false)} />}
+      {logLead && (
+        <Modal title="Log a lead" onClose={() => setLogLead(false)}>
+          <RecordForm fields={LEAD_FIELDS} initial={{ referrer: 'None' }} onCancel={() => setLogLead(false)} submitLabel="Save lead"
+            onSubmit={async (v) => { await create('leads', v); say('Lead saved.'); setLogLead(false); }} />
+        </Modal>
+      )}
+    </>
+  );
+}

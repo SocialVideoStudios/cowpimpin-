@@ -1,0 +1,49 @@
+name: Upload to HerdYard
+
+# Runs whenever main changes, or by hand from the Actions tab ("Run workflow").
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One upload at a time; a newer push waits for the one in progress.
+concurrency:
+  group: herdyard-upload
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the access code secret
+        id: secret
+        env:
+          HERDYARD_CODE: ${{ secrets.HERDYARD_CODE }}
+        run: |
+          if [ -z "$HERDYARD_CODE" ]; then
+            echo "::warning::No HERDYARD_CODE secret yet. Add it under Settings > Secrets and variables > Actions, then re-run this."
+            echo "ok=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the site and wait for the build
+        if: steps.secret.outputs.ok == 'yes'
+        env:
+          HERDYARD_CODE: ${{ secrets.HERDYARD_CODE }}
+        run: bash .github/herdyard-deploy.sh
+
+      - name: Keep the backup of what was on HerdYard
+        if: steps.secret.outputs.ok == 'yes' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: herdyard-backup
+          path: ${{ runner.temp }}/herdyard/herdyard-backup.zip
+          if-no-files-found: ignore
+          retention-days: 30
