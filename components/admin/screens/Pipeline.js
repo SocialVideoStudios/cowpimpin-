@@ -70,7 +70,7 @@ export function cardInfo(c, data) {
 }
 
 export default function Pipeline() {
-  const { data, create, update, say } = useAdmin();
+  const { data, settings, create, update, say } = useAdmin();
   const [drag, setDrag] = useState(null);
   const [over, setOver] = useState(null);
   const [need, setNeed] = useState(null); // { type, card, to }
@@ -98,7 +98,7 @@ export default function Pipeline() {
     const step = STEPS[to].id;
     if (step === 'trucking' && !info.loads.length) { setNeed({ type: 'load', card: c, to }); return; }
     if (step === 'seller_paid') {
-      const row = sellerPayouts(data).find((r) => r.listing?.id === info.listing?.id && !r.paid);
+      const row = sellerPayouts(data, settings).find((r) => r.listing?.id === info.listing?.id && !r.paid);
       if (row) { setNeed({ type: 'seller', card: c, to, row }); return; }
     }
     try {

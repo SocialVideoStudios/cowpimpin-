@@ -7,7 +7,13 @@ import { SELLER_FIELDS, purchaseFields } from '../forms';
 
 // What each seller is owed: the sale total minus Clay's commission. A payment is kept as a
 // "purchases" record on the listing, which is also how the Pipeline knows the seller is paid.
-export function sellerPayouts(data) {
+export function usualCommission(settings, head, total) {
+  const t = settings?.deal_terms || {};
+  const ph = Number(t.commission_per_head) || 0; const pct = Number(t.commission_pct) || 0;
+  return ph ? ph * (Number(head) || 0) : pct ? Math.round((total || 0) * pct) / 100 : 0;
+}
+
+export function sellerPayouts(data, settings) {
   const rows = [];
   const seen = new Set();
   for (const d of data.deals) {
@@ -15,10 +21,11 @@ export function sellerPayouts(data) {
     const sellerId = l?.seller_id || data.pipeline.find((c) => c.listing_id === l?.id)?.seller_id;
     if (!l || !sellerId) continue;
     const total = dealTotal(d) || 0;
-    const commission = Number(d.commission) || 0;
+    const own = d.commission !== null && d.commission !== undefined && d.commission !== '';
+    const commission = own ? Number(d.commission) || 0 : usualCommission(settings, d.head, total);
     const rec = data.purchases.find((p) => p.listing_id === l.id);
     if (rec) seen.add(rec.id);
-    rows.push({ key: `d${d.id}`, deal: d, listing: l, sellerId, total, commission, owed: rec ? Number(rec.cost) || total - commission : total - commission, rec, paid: !!rec?.seller_paid, paidOn: rec?.paid_on });
+    rows.push({ key: `d${d.id}`, deal: d, listing: l, sellerId, total, commission, usual: !own, owed: rec ? Number(rec.cost) || total - commission : total - commission, rec, paid: !!rec?.seller_paid, paidOn: rec?.paid_on });
   }
   for (const p of data.purchases) {
     if (seen.has(p.id)) continue;
@@ -45,7 +52,7 @@ export function PaySeller({ row, onClose, onPaid }) {
     <Modal title={`Pay ${seller?.name || 'the seller'}`} onClose={onClose}>
       <p className="muted small">{row.listing?.name || row.label}</p>
       {row.total ? <p className="sale-total">Sold for <strong>{money(row.total)}</strong> − Clay's commission <strong>{money(row.commission)}</strong> = <strong>{money(row.total - row.commission)}</strong></p> : null}
-      {row.deal && !row.commission && <p className="note">No commission is on this deal yet. Fix the amount below, or add Clay's commission on the deal.</p>}
+      {row.deal && row.usual && <p className="note">This sale has no commission of its own, so Clay's usual rate is used. Change the amount if this one was different.</p>}
       <div className="form-grid">
         <label className="field half"><span className="field-l">Amount paid to the seller</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="field half"><span className="field-l">Paid on</span><input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></label>
@@ -57,13 +64,13 @@ export function PaySeller({ row, onClose, onPaid }) {
 }
 
 export default function Sellers() {
-  const { data, create, update, remove, say, go } = useAdmin();
+  const { data, settings, create, update, remove, say, go } = useAdmin();
   const [sellerEdit, setSellerEdit] = useState(null);
   const [purchaseEdit, setPurchaseEdit] = useState(null);
   const [paying, setPaying] = useState(null);
   const [show, setShow] = useState('Owed');
   const sellers = byId(data.sellers);
-  const rows = sellerPayouts(data);
+  const rows = sellerPayouts(data, settings);
   const owed = rows.filter((r) => !r.paid);
   const ms = monthStart();
   const paidMonth = rows.filter((r) => r.paid && r.paidOn && String(r.paidOn).slice(0, 10) >= ms);
@@ -101,7 +108,7 @@ export default function Sellers() {
             { key: 's', label: 'Seller', w: '18%', render: (r) => { const x = sellers.get(r.sellerId); return <TwoLine main={x?.name || '—'} sub={x?.town} />; } },
             { key: 'c', label: 'Cattle', w: '26%', render: (r) => <TwoLine main={r.listing?.name || r.label || '—'} sub={r.deal ? `Sold ${shortDate(r.deal.closed_on || r.deal.created_at)}` : null} /> },
             { key: 't', label: 'Sold for', w: '12%', render: (r) => (r.total ? money(r.total) : '—') },
-            { key: 'm', label: 'Commission', w: '11%', render: (r) => (r.deal ? (r.commission ? money(r.commission) : <span className="warn-text small">Not set</span>) : '—') },
+            { key: 'm', label: 'Commission', w: '11%', render: (r) => (r.deal ? (r.commission ? <TwoLine main={money(r.commission)} sub={r.usual ? 'usual rate' : null} /> : <span className="warn-text small">Not set</span>) : '—') },
             { key: 'o', label: 'Seller gets', w: '12%', render: (r) => <strong>{money(r.owed)}</strong> },
             { key: 'st', label: '', w: '21%', render: (r) => (r.paid
               ? <Badge kind="green">Paid {shortDate(r.paidOn)}</Badge>
