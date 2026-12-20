@@ -3,10 +3,11 @@
 // it went to (and how interested they are), what similar cattle sold for, and team notes.
 // The cattle themselves (name, price, head, photos, write-up) come from HerdYard.
 import { useEffect, useMemo, useState } from 'react';
-import { useAdmin, api, byId, dealTotal, matchLevel, buyerRank, buyerResting, pricePerHead, PRICED_BY } from './store';
-import { Modal, Badge, Btn, money, shortDate, today } from './ui';
+import { useAdmin, api, byId, dealTotal, matchLevel, buyerRank, buyerResting, pricePerHead, PRICED_BY, referralPayout, FINDERS_FEE } from './store';
+import { Modal, Badge, Btn, money, shortDate, today, telHref } from './ui';
 import { HY_MANAGE } from './shared';
 import BuyerPicker from './buyer-picker';
+import SellerPicker from './seller-picker';
 
 const INTEREST = ['Interested', 'Wants a price', 'Passed', 'No answer'];
 const INTEREST_KIND = { Interested: 'green', 'Wants a price': 'amber', Passed: 'gray', 'No answer': 'gray' };
@@ -63,7 +64,8 @@ export default function ListingPanel({ listing, onClose }) {
           </div>
         </section>
 
-        <SaleBox l={l} sale={sale} buyers={buyers} onRecord={() => setView('sell')} />
+        <PeopleBox l={l} sale={sale} buyers={buyers} onRecord={() => setView('sell')} />
+        {l.status === 'Sold' && !sale && !l.hy_history && <SaleBox l={l} sale={sale} buyers={buyers} onRecord={() => setView('sell')} />}
 
         {l.status !== 'Sold' && <HoldBox l={l} buyers={buyers} onHold={() => setView('hold')} />}
 
@@ -224,7 +226,12 @@ function RecordSale({ l, onClose, onBack }) {
     const n = { ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value };
     if (k === 'buyer_id') { // whoever sent this buyer gets the finder's fee
       const b = data.buyers.find((x) => String(x.id) === String(n.buyer_id));
-      if (!p.referrer || p.referrer === p.autoRef) { n.referrer = b?.referrer && b.referrer !== 'None' ? b.referrer : ''; n.autoRef = n.referrer; }
+      if (!p.referrer || p.referrer === p.autoRef) {
+        // Whoever was already linked to this listing, otherwise whoever referred the buyer.
+        const open = data.referrals.find((r) => r.listing_id === l.id && !r.deal_id && r.status !== 'Paid');
+        const fromListing = open ? data.referrers.find((x) => x.id === open.referrer_id)?.name : '';
+        n.referrer = fromListing || (b?.referrer && b.referrer !== 'None' ? b.referrer : ''); n.autoRef = n.referrer;
+      }
     }
     return n;
   });
@@ -408,5 +415,80 @@ function SendToBuyers({ l, onClose, onBack }) {
       {chosen.length > withPhone.length && <p className="muted small">{chosen.length - withPhone.length} picked buyer{chosen.length - withPhone.length === 1 ? " can't" : "s can't"} get texts (no phone or asked not to).</p>}
       <div className="form-actions"><Btn kind="ghost" onClick={onBack}>Back</Btn></div>
     </Modal>
+  );
+}
+
+// Everyone tied to this group of cattle: whose they were, who bought them, who sent the buyer.
+function PeopleBox({ l, sale, buyers, onRecord }) {
+  const { data, update, create, say, go } = useAdmin();
+  const [editing, setEditing] = useState(null); // 'seller' | 'referrer'
+  const seller = data.sellers.find((x) => x.id === l.seller_id)
+    || data.sellers.find((x) => data.purchases.some((p) => p.listing_id === l.id && p.seller_id === x.id));
+  const buyer = sale ? buyers.get(sale.buyer_id) : null;
+  const refs = data.referrals.filter((r) => r.listing_id === l.id || (sale && r.deal_id === sale.id));
+  const total = sale ? dealTotal(sale) : 0;
+
+  async function setSeller(id) {
+    await update('listings', l.id, { seller_id: id ? Number(id) : null });
+    setEditing(null); say('Seller saved.');
+  }
+  async function addReferrer(refId) {
+    const p = data.referrers.find((x) => String(x.id) === String(refId));
+    if (!p) return;
+    if (sale) {
+      // The deal carries the referrer; the server keeps its referral (and payout) in step.
+      await update('deals', sale.id, { referrer: p.name });
+    } else {
+      await create('referrals', { referrer_id: p.id, listing_id: l.id, buyer_id: l.hold_buyer_id || null, head: l.head || null, status: 'Waiting on sale' });
+    }
+    setEditing(null); say(`${p.name} linked. Their finder's fee is on the Referrals page.`);
+  }
+
+  return (
+    <section className="lp-box people">
+      <div className="lp-head"><h3>Who's involved</h3></div>
+
+      <div className="who-row">
+        <span className="who-l">Seller</span>
+        {editing === 'seller' ? (
+          <div className="grow-1"><SellerPicker value={l.seller_id || ''} onChange={setSeller} /><button type="button" className="linkbtn muted-link small" onClick={() => setEditing(null)}>Cancel</button></div>
+        ) : seller ? (
+          <span className="who-v"><strong>{seller.name}</strong>{seller.phone && <> · <a href={telHref(seller.phone)}>{seller.phone}</a></>}{seller.town ? <span className="muted"> · {seller.town}</span> : null}</span>
+        ) : <span className="who-v muted">Whose cattle are these?</span>}
+        {editing !== 'seller' && <button type="button" className="linkbtn" onClick={() => setEditing('seller')}>{seller ? 'Change' : 'Add seller'}</button>}
+      </div>
+
+      <div className="who-row">
+        <span className="who-l">Buyer</span>
+        {sale ? (
+          <span className="who-v">
+            {buyer ? <a href={`/admin/buyers/${buyer.id}`} onClick={(e) => { e.preventDefault(); go(`/admin/buyers/${buyer.id}`); }}><strong>{buyer.name}</strong></a> : <strong className="warn-text">Buyer not set on the deal</strong>}
+            <span className="muted"> · {[sale.head ? `${sale.head} hd` : '', sale.head && total ? `${money(total / sale.head)}/hd` : '', total ? money(total) : '', sale.closed_on ? shortDate(sale.closed_on) : ''].filter(Boolean).join(' · ')}</span>
+            {' '}<Badge kind={sale.stage === 'Paid' ? 'green' : 'amber'}>{sale.stage}</Badge>
+          </span>
+        ) : <span className="who-v muted">{l.status === 'Sold' ? 'Not recorded yet' : 'Not sold yet'}</span>}
+        {sale ? <button type="button" className="linkbtn" onClick={() => go('/admin/deals')}>Open deal</button> : <button type="button" className="linkbtn" onClick={onRecord}>Record the sale</button>}
+      </div>
+
+      <div className="who-row">
+        <span className="who-l">Referred by</span>
+        {editing === 'referrer' ? (
+          <div className="grow-1 ref-pick">
+            <select autoFocus defaultValue="" onChange={(e) => addReferrer(e.target.value)}>
+              <option value="">Choose the referrer…</option>
+              {[...data.referrers].sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <span className="muted small">Not listed? <button type="button" className="linkbtn" onClick={() => go('/admin/referrals')}>Add them on Referrals</button> · <button type="button" className="linkbtn muted-link" onClick={() => setEditing(null)}>Cancel</button></span>
+          </div>
+        ) : refs.length ? (
+          <span className="who-v">{refs.map((r, i) => { const p = data.referrers.find((x) => x.id === r.referrer_id); return (
+            <span key={r.id}>{i ? ', ' : ''}<strong>{p?.name || 'Referrer'}</strong><span className="muted"> · {money(referralPayout(r))} {r.status === 'Paid' ? 'paid' : r.status === 'To pay' ? 'to pay' : 'when the sale is paid'}</span></span>
+          ); })}</span>
+        ) : <span className="who-v muted">Nobody (no finder's fee)</span>}
+        {editing !== 'referrer' && (refs.length
+          ? <button type="button" className="linkbtn" onClick={() => go('/admin/referrals')}>Open Referrals</button>
+          : <button type="button" className="linkbtn" onClick={() => setEditing('referrer')}>Add referrer</button>)}
+      </div>
+    </section>
   );
 }

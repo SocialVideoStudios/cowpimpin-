@@ -85,10 +85,10 @@ export default function Sellers() {
         <Card pad={false} title="All sellers" right={<span className="muted small">Tap a seller to edit</span>}>
           <Table minWidth={620} rows={[...data.sellers].sort((a, b) => a.name.localeCompare(b.name))} onRow={(x) => setSellerEdit(x)}
             cols={[
-              { key: 'name', label: 'Seller', w: '30%', render: (x) => <TwoLine main={x.name} sub={x.town} /> },
+              { key: 'name', label: 'Seller', w: '30%', render: (x) => { const n = P.filter((p) => p.seller_id === x.id).length; return <TwoLine main={x.name} sub={[x.town, n ? `bought from ${n}×` : ''].filter(Boolean).join(' · ')} />; } },
               { key: 'phone', label: 'Phone', w: '20%', render: (x) => (x.phone ? <a href={telHref(x.phone)} onClick={(e) => e.stopPropagation()}>{x.phone}</a> : '—') },
               { key: 'sell_months', label: 'Usually sells', w: '25%', render: (x) => x.sell_months || <span className="muted small">Not set</span> },
-              { key: 'n', label: 'Bought from', w: '25%', render: (x) => { const n = P.filter((p) => p.seller_id === x.id).length; return n ? `${n} time${n > 1 ? 's' : ''}` : <span className="muted small">Not yet</span>; } },
+              { key: 'l', label: 'Their listings', w: '25%', render: (x) => { const ls = data.listings.filter((l) => l.seller_id === x.id); return ls.length ? <TwoLine main={`${ls.length} listing${ls.length > 1 ? 's' : ''}`} sub={ls.slice(0, 2).map((l) => l.name).join(', ')} /> : <span className="muted small">None yet</span>; } },
             ]} />
         </Card>
       )}

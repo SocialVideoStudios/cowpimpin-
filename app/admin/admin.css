@@ -411,3 +411,14 @@ button.quick:disabled{opacity:.7;cursor:default}
 .bp-picked{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:#FBF8F3}
 .bp-add{display:flex;flex-direction:column;gap:8px;border:1px dashed #D9C6A6;border-radius:12px;padding:12px;background:#FBF7F0}
 .bp-add-acts{display:flex;align-items:center;gap:12px}
+
+/* who's involved */
+.people{gap:0}
+.who-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--line)}
+.people .lp-head{padding-bottom:6px}
+.who-l{font:800 12px var(--head);letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);width:104px;flex:none}
+.who-v{flex:1;min-width:180px;font-size:14px}
+.who-v a{color:inherit}
+.ref-pick{display:flex;flex-direction:column;gap:6px}
+.ref-pick select{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;background:#fff}
+@media (max-width:640px){.who-l{width:100%}}
