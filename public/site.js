@@ -47,6 +47,30 @@
   }
   window.addEventListener('scroll', spy, { passive: true }); window.addEventListener('resize', spy); spy();
 
+  // Cattle page: always show every listing. HerdYard's store shows each kind as a
+  // scrolling row with a "See all" button, so open every row and hide that button.
+  if (document.querySelector('.shop-embed')) {
+    var tries = 0;
+    var openAll = function (root) {
+      if (!root.getElementById('cp-show-all')) {
+        var st = document.createElement('style');
+        st.id = 'cp-show-all';
+        st.textContent = '[data-expand]{display:none!important}';
+        root.appendChild(st);
+      }
+      root.querySelectorAll('[data-expand][aria-expanded="false"]').forEach(function (b) { b.click(); });
+    };
+    var waitForStore = setInterval(function () {
+      var host = document.getElementById('hy-embed-host');
+      var root = host && host.shadowRoot;
+      if (root && root.querySelector('[data-expand]')) {
+        clearInterval(waitForStore);
+        openAll(root);
+        new MutationObserver(function () { openAll(root); }).observe(root, { childList: true, subtree: true });
+      } else if (++tries > 100) clearInterval(waitForStore);
+    }, 200);
+  }
+
   // Show the floating Call Clay button once you're past the hero.
   var fc = document.getElementById('floatCall'), hero = document.querySelector('.hero');
   function onScroll() { if (fc) fc.classList.toggle('show', window.scrollY > (hero ? hero.offsetHeight - 120 : 160)); }
