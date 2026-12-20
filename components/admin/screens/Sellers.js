@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useAdmin, byId, monthStart, dealTotal } from '../store';
-import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, money, shortDate, today, copyText, ago, telHref } from '../ui';
+import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, money, shortDate, today, copyText, ago, telHref, RemoveLink } from '../ui';
 import { HY_MANAGE } from '../shared';
 import { SELLER_FIELDS, purchaseFields } from '../forms';
 
@@ -124,7 +124,8 @@ export default function Sellers() {
               { key: 'name', label: 'Seller', w: '30%', render: (x) => <TwoLine main={x.name} sub={x.town} /> },
               { key: 'phone', label: 'Phone', w: '20%', render: (x) => (x.phone ? <a href={telHref(x.phone)} onClick={(e) => e.stopPropagation()}>{x.phone}</a> : '—') },
               { key: 'sell_months', label: 'Usually sells', w: '25%', render: (x) => x.sell_months || <span className="muted small">Not set</span> },
-              { key: 'l', label: 'Their listings', w: '25%', render: (x) => { const ls = data.listings.filter((l) => l.seller_id === x.id); return ls.length ? <TwoLine main={`${ls.length} listing${ls.length > 1 ? 's' : ''}`} sub={ls.slice(0, 2).map((l) => l.name).join(', ')} /> : <span className="muted small">None yet</span>; } },
+              { key: 'l', label: 'Their listings', w: '19%', render: (x) => { const ls = data.listings.filter((l) => l.seller_id === x.id); return ls.length ? <TwoLine main={`${ls.length} listing${ls.length > 1 ? 's' : ''}`} sub={ls.slice(0, 2).map((l) => l.name).join(', ')} /> : <span className="muted small">None yet</span>; } },
+              { key: 'rm', label: '', w: '6%', render: (x) => <RemoveLink confirmText={`Remove ${x.name} as a seller? Their listings and payment records stay, without a seller name. This can't be undone.`} onRemove={async () => { await remove('sellers', x.id); say(`${x.name} removed.`); }} /> },
             ]} />
         </Card>
       )}
@@ -133,7 +134,7 @@ export default function Sellers() {
       {sellerEdit && (
         <Modal title={sellerEdit.id ? 'Edit seller' : 'Add a seller'} onClose={() => setSellerEdit(null)}>
           <RecordForm fields={SELLER_FIELDS} initial={sellerEdit} onCancel={() => setSellerEdit(null)} submitLabel="Save seller"
-            danger={sellerEdit.id ? <Btn kind="danger" onClick={async () => { if (confirm('Delete this seller? Their payment records stay.')) { await remove('sellers', sellerEdit.id); setSellerEdit(null); } }}>Delete</Btn> : null}
+            danger={sellerEdit.id ? <Btn kind="danger" onClick={async () => { if (confirm(`Remove ${sellerEdit.name} as a seller? Their listings and payment records stay, without a seller name. This can't be undone.`)) { await remove('sellers', sellerEdit.id); say(`${sellerEdit.name} removed.`); setSellerEdit(null); } }}>Remove seller</Btn> : null}
             onSubmit={async (v) => { if (sellerEdit.id) await update('sellers', sellerEdit.id, v); else await create('sellers', v); say('Seller saved.'); setSellerEdit(null); }} />
         </Modal>
       )}

@@ -91,6 +91,12 @@
   var fc = document.getElementById('floatCall'), hero = document.querySelector('.hero');
   function onScroll() { if (fc) fc.classList.toggle('show', window.scrollY > (hero ? hero.offsetHeight - 120 : 160)); }
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+  // Tuck it away where the phone number is already on screen (contact section and footer).
+  if (fc && 'IntersectionObserver' in window) {
+    var near = new Set();
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) near.add(e.target); else near.delete(e.target); }); fc.classList.toggle('away', near.size > 0); }, { threshold: 0.15 });
+    document.querySelectorAll('#contact, .foot').forEach(function (el) { io.observe(el); });
+  }
 
   // Contact form: saves to the admin (Leads, or Sellers for "Sell cattle"). HerdYard also
   // keeps a copy of forms with an email field as leads once the site is live.

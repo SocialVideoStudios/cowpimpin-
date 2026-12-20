@@ -74,7 +74,7 @@ export default function Dashboard() {
       )}
       {stillPosted.length > 0 && (
         <div className="alert" role="alert">
-          <span><strong>{stillPosted.length} sold group{stillPosted.length > 1 ? 's' : ''} still posted</strong> on social: {stillPosted.map((l) => l.name).join(', ')}. Pull the posts, then mark them done.</span>
+          <span><strong>{stillPosted.length} sold group{stillPosted.length > 1 ? 's' : ''} still posted</strong> on social: {stillPosted.slice(0, 2).map((l) => l.name).join(', ')}{stillPosted.length > 2 ? ` and ${stillPosted.length - 2} more` : ''}. Pull the posts, then mark them done.</span>
           <button type="button" className="linkbtn" onClick={markPulled}>Mark pulled</button>
         </div>
       )}

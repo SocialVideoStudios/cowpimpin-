@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useAdmin, matchLevel, findDuplicate, lastTalk, buyerRank, leadMatches } from '../store';
-import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, shortDate, telHref, smsHref, downloadCsv, today, money } from '../ui';
+import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, shortDate, telHref, smsHref, downloadCsv, today, money, RemoveLink } from '../ui';
 import { TASK_FIELDS } from '../forms';
 import ListingPanel from '../listing-panel';
 import AddBuyer from '../add-buyer';
@@ -82,7 +82,7 @@ function ToCall() {
 }
 
 function WishLists() {
-  const { data, create, say, go } = useAdmin();
+  const { data, create, remove, say, go } = useAdmin();
   const [adding, setAdding] = useState(false);
   const [panel, setPanel] = useState(null);
   const [q, setQ] = useState('');
@@ -138,7 +138,8 @@ function WishLists() {
             { key: 'looking_for', label: 'Wants', w: '30%', render: (b) => <TwoLine main={b.categories || b.looking_for || '—'} sub={[b.head_min || b.head_max ? `${b.head_min ?? '?'}–${b.head_max ?? '?'} hd` : '', b.max_price ? `up to ${money(b.max_price)}/hd` : '', b.need_by && b.need_by !== 'Just looking' ? (b.need_by === 'By a date' && b.need_date ? `by ${shortDate(b.need_date)}` : b.need_by.toLowerCase()) : ''].filter(Boolean).join(' · ')} /> },
             { key: 'status', label: 'Status', w: '14%', render: (b) => <Badge kind={b.status === 'Paused' ? 'amber' : b.status === 'Done' ? 'gray' : 'green'}>{b.status || 'Active'}</Badge> },
             { key: 'talk', label: 'Last talked', w: '14%', render: (b) => <span className={/months/.test(lastTalk(b)) ? 'warn-text' : ''}>{lastTalk(b)}</span> },
-            { key: 'm', label: 'Matches', w: '18%', render: (b) => { const n = countMatches(b); return <Badge kind={n ? 'green' : 'gray'}>{n ? `${n} listing${n > 1 ? 's' : ''}` : 'None yet'}</Badge>; } },
+            { key: 'm', label: 'Matches', w: '14%', render: (b) => { const n = countMatches(b); return <Badge kind={n ? 'green' : 'gray'}>{n ? `${n} listing${n > 1 ? 's' : ''}` : 'None yet'}</Badge>; } },
+            { key: 'rm', label: '', w: '8%', render: (b) => <RemoveLink confirmText={`Remove ${b.name} as a buyer? Their notes go too. Past sales stay on record without a buyer name. This can't be undone.`} onRemove={async () => { await remove('buyers', b.id); say(`${b.name} removed.`); }} /> },
           ]} />
       </Card>
       {adding && (

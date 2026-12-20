@@ -20,7 +20,7 @@ const hasRef = (l) => l.referrer && !/^(none|no|n\/a)?$/i.test(String(l.referrer
 const clientId = (l) => (l.kind === 'Seller' ? l.seller_id : l.buyer_id);
 
 export default function Leads() {
-  const { data, create, update, say } = useAdmin();
+  const { data, create, update, remove, say } = useAdmin();
   const [kind, setKind] = useState('All');
   const [edit, setEdit] = useState(null);
   const [convert, setConvert] = useState(null);
@@ -85,6 +85,7 @@ export default function Leads() {
         <Modal title={edit.id ? 'Lead' : 'Add a lead'} onClose={() => setEdit(null)}>
           <RecordForm fields={[...LEAD_FIELDS, ...(edit.id ? [{ k: 'status', label: 'Stage', type: 'seg', options: ['New', 'Called', 'Won', 'Lost'].map((x) => ({ value: x, label: STAGE_LABEL[x] })) }] : [])]}
             initial={edit.id ? { ...edit, kind: edit.kind || 'Buyer' } : { kind: 'Buyer', referrer: 'None', status: 'New' }} onCancel={() => setEdit(null)} submitLabel="Save lead"
+            danger={edit.id ? <Btn kind="danger" onClick={async () => { if (confirm(`Delete the lead for ${edit.name}? Use this for spam or mistakes. To keep a record, choose Passed instead. This can't be undone.`)) { await remove('leads', edit.id); say('Lead deleted.'); setEdit(null); } }}>Delete lead</Btn> : null}
             onSubmit={async (v) => {
               if (edit.id) await update('leads', edit.id, v); else await create('leads', v);
               say('Lead saved.'); setEdit(null);

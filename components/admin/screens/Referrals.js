@@ -2,7 +2,7 @@
 // Referrals: the people who send Clay buyers, what they sent, and the $50-a-head finder's fee he owes them.
 import { useMemo, useState } from 'react';
 import { useAdmin, byId, referralPayout, FINDERS_FEE } from '../store';
-import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, money, shortDate, today, telHref, downloadCsv } from '../ui';
+import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, money, shortDate, today, telHref, downloadCsv, RemoveLink } from '../ui';
 import BuyerPicker from '../buyer-picker';
 
 const STATUS = ['Waiting on sale', 'To pay', 'Paid'];
@@ -10,7 +10,7 @@ const ORDER = { 'To pay': 0, 'Waiting on sale': 1, Paid: 2 };
 const STATUS_KIND = { 'Waiting on sale': 'gray', 'To pay': 'rust', Paid: 'green' };
 
 export default function Referrals() {
-  const { data, update, say } = useAdmin();
+  const { data, update, remove, say } = useAdmin();
   const [refEdit, setRefEdit] = useState(null);     // a referrer to add or edit
   const [recEdit, setRecEdit] = useState(null);     // a referral to record or edit
   const [paying, setPaying] = useState(null);       // a referral being marked paid
@@ -89,6 +89,7 @@ export default function Referrals() {
             { key: 'count', label: 'Referrals', w: '14%' },
             { key: 'owed', label: 'Owed now', w: '18%', render: (p) => (p.owed ? <strong className="warn-text">{money(p.owed)}</strong> : <span className="muted">—</span>) },
             { key: 'earned', label: 'Paid so far', w: '20%', render: (p) => money(p.earned) },
+            { key: 'rm', label: '', w: '8%', render: (p) => <RemoveLink confirmText={refRemoveText(p, data)} onRemove={async () => { await remove('referrers', p.id); say(`${p.name} removed.`); }} /> },
           ]} />
       </Card>
 
@@ -114,7 +115,6 @@ function ReferrerForm({ referrer, onClose }) {
       say(referrer.id ? 'Saved.' : `${v.name} added as a referrer.`); onClose();
     } catch (x) { setErr(x.message); }
   }
-  const used = referrer.id && data.referrals.some((r) => r.referrer_id === referrer.id);
   return (
     <Modal title={referrer.id ? 'Edit referrer' : 'Add a referrer'} onClose={onClose}>
       <form className="form" onSubmit={save} data-champion-form="off" noValidate>
@@ -126,7 +126,7 @@ function ReferrerForm({ referrer, onClose }) {
         </div>
         {err && <p className="form-err" role="alert">{err}</p>}
         <div className="form-actions">
-          {referrer.id && !used && <Btn kind="danger" onClick={async () => { if (confirm(`Delete ${referrer.name}?`)) { await remove('referrers', referrer.id); say('Deleted.'); onClose(); } }}>Delete</Btn>}
+          {referrer.id && <Btn kind="danger" onClick={async () => { if (confirm(refRemoveText(referrer, data))) { await remove('referrers', referrer.id); say(`${referrer.name} removed.`); onClose(); } }}>Remove referrer</Btn>}
           <span className="spacer" /><Btn kind="ghost" onClick={onClose}>Cancel</Btn><button className="btn btn-primary" type="submit">{referrer.id ? 'Save' : 'Add referrer'}</button>
         </div>
       </form>
@@ -213,4 +213,12 @@ function PayForm({ referral, onClose }) {
         <Btn onClick={async () => { await update('referrals', referral.id, { status: 'Paid', paid_on: paidOn || today(), check_no: check || null }); say(`Marked paid. ${p?.name || 'The referrer'} got ${money(referralPayout(referral))}.`); onClose(); }}>Mark paid</Btn></div>
     </Modal>
   );
+}
+
+// What removing a referrer takes with it, in plain words.
+function refRemoveText(p, data) {
+  const mine = data.referrals.filter((r) => r.referrer_id === p.id);
+  const paid = mine.filter((r) => r.status === 'Paid').length;
+  if (!mine.length) return `Remove ${p.name} as a referrer? This can't be undone.`;
+  return `Remove ${p.name} as a referrer? Their ${mine.length} referral${mine.length > 1 ? 's' : ''}${paid ? ` (${paid} already paid)` : ''} and finder's fee records go too. Sales stay. This can't be undone.`;
 }

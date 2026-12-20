@@ -37,8 +37,8 @@ export default function BuyerProfile({ id }) {
     try { await create('buyer_notes', { buyer_id: b.id, author: user.name.split(' ')[0], body: note.trim() }); setNote(''); say('Note saved.'); } catch (x) { say(x.message, true); }
   }
   async function del() {
-    if (!confirm(`Delete ${b.name}? Their notes go too. Deals stay.`)) return;
-    await remove('buyers', b.id); say('Buyer deleted.'); go('/admin/buyers?tab=wish');
+    if (!confirm(`Remove ${b.name} as a buyer? Their notes go too. Past sales stay on record without a buyer name. This can't be undone.`)) return;
+    await remove('buyers', b.id); say(`${b.name} removed.`); go('/admin/buyers?tab=wish');
   }
 
   return (
@@ -116,7 +116,7 @@ export default function BuyerProfile({ id }) {
       {editing && (
         <Modal title={`Edit ${b.name}`} onClose={() => setEditing(false)} wide>
           <RecordForm fields={BUYER_FIELDS} initial={{ status: 'Active', ...b, rating: b.rating ? String(b.rating) : '' }} onCancel={() => setEditing(false)} submitLabel="Save buyer"
-            danger={<Btn kind="danger" onClick={del}>Delete buyer</Btn>}
+            danger={<Btn kind="danger" onClick={del}>Remove buyer</Btn>}
             onSubmit={async (v) => { await update('buyers', b.id, v); say('Buyer saved.'); setEditing(false); }} />
         </Modal>
       )}

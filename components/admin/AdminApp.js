@@ -202,7 +202,11 @@ function Shell({ user, onSignOut }) {
       go: (href) => { setMenu(false); router.push(href); },
       create: async (table, obj) => { try { const r = await api(`/api/data/${table}`, { method: 'POST', body: obj }); upsertLocal(table, r.row); touched(table, r.row); return r.row; } catch (e) { return handle(e); } },
       update: async (table, id, obj) => { try { const r = await api(`/api/data/${table}/${id}`, { method: 'PATCH', body: obj }); upsertLocal(table, r.row); touched(table, r.row); return r.row; } catch (e) { return handle(e); } },
-      remove: async (table, id) => { try { await api(`/api/data/${table}/${id}`, { method: 'DELETE', body: {} }); setData((p) => ({ ...p, [table]: p[table].filter((x) => x.id !== id) })); } catch (e) { return handle(e); } },
+      remove: async (table, id) => { try { await api(`/api/data/${table}/${id}`, { method: 'DELETE', body: {} }); setData((p) => ({ ...p, [table]: p[table].filter((x) => x.id !== id) }));
+        // Records tied to a removed person were cleared or detached on the server; refresh them.
+        const linked = { buyers: ['deals', 'leads', 'referrals', 'tasks', 'sends', 'listings', 'buyer_notes'], sellers: ['listings', 'purchases', 'leads', 'referrals', 'pipeline'], referrers: ['referrals'], leads: ['pipeline', 'referrals'] }[table] || [];
+        linked.forEach((t) => reload(t).catch(() => {}));
+      } catch (e) { return handle(e); } },
       saveSetting: async (key, val) => { await api('/api/settings', { method: 'PUT', body: { key, value: val } }); setSettings((p) => ({ ...p, [key]: val })); },
     };
   }, [user, data, settings, say, reload, loadAll, hy, syncHy, router, onSignOut]);

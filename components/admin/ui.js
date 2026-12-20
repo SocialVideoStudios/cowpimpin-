@@ -165,9 +165,11 @@ export function Table({ cols, rows, empty, minWidth = 640, rowKey = (r) => r.id,
         {rows.map((r) => (
           <li key={rowKey(r)} className={onRow ? 'clickable' : ''} onClick={click(r)}>
             <div className="tc-main">{cell(cols[0], r)}</div>
-            {cols.slice(1).filter((c) => c.label).map((c) => (
-              <div key={c.key} className="tc-row"><span className="tc-l">{c.label}</span><span className="tc-v">{cell(c, r)}</span></div>
-            ))}
+            <div className="tc-grid">
+              {cols.slice(1).filter((c) => c.label).map((c) => (
+                <div key={c.key} className="tc-row"><span className="tc-l">{c.label}</span><span className="tc-v">{cell(c, r)}</span></div>
+              ))}
+            </div>
             {cols.slice(1).filter((c) => !c.label).map((c) => <div key={c.key} className="tc-act">{cell(c, r)}</div>)}
           </li>
         ))}
@@ -324,4 +326,14 @@ export async function copyText(text) {
     const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
     let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); return ok;
   }
+}
+
+// "Remove" on a list row: asks first (saying what happens to their records), then deletes.
+export function RemoveLink({ confirmText, onRemove, label = 'Remove' }) {
+  return (
+    <button type="button" className="linkbtn danger-link small" onClick={async (e) => {
+      e.stopPropagation();
+      if (window.confirm(confirmText)) await onRemove();
+    }}>{label}</button>
+  );
 }

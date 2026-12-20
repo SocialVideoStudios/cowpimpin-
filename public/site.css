@@ -460,3 +460,18 @@ body.pop-open{overflow:hidden}
 .fx .about-photo,.fx .fee-photo{will-change:transform}
 .fx .facts strong,.fx .fee-row strong{font-variant-numeric:tabular-nums}
 @media (max-width:700px){.scroll-cue{bottom:84px}.fx [data-rv]{translate:0 20px}}
+
+/* ---- Phone polish ---- */
+@media (max-width:900px){
+  .about{grid-template-columns:1fr;gap:32px}
+  .about-photo{max-width:none;width:calc(100% - 14px);aspect-ratio:4/3;object-position:center 30%}
+}
+@media (max-width:700px){
+  .section,.wrap.section{padding:60px 20px}
+  .listings,.sell,.band,.contact{padding:60px 0}
+  .band{padding:64px 0}
+  /* call button: a round icon at the bottom right, out of the way of the text */
+  .float-call{left:auto;right:16px;bottom:16px;width:56px;height:56px;padding:0;justify-content:center;font-size:0;letter-spacing:0}
+  .float-call svg{width:22px;height:22px}
+}
+.float-call.away{opacity:0;pointer-events:none;transform:translateY(12px)}
