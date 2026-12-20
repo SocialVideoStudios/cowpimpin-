@@ -63,7 +63,7 @@ export default function Leads() {
             const all = ofKind.filter((l) => l.status === st.id);
             const capped = ['Won', 'Lost'].includes(st.id) && !more[st.id] ? all.slice(0, SHOW) : all;
             return (
-              <section key={st.id} className={`pl-col${over === st.id ? ' over' : ''}`}
+              <section key={st.id} className={`pl-col st-${st.id.toLowerCase()}${over === st.id ? ' over' : ''}`}
                 onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(st.id); } }}
                 onDragLeave={() => setOver((o) => (o === st.id ? null : o))}
                 onDrop={(e) => { e.preventDefault(); setOver(null); const l = data.leads.find((x) => x.id === drag); setDrag(null); moveTo(l, st.id); }}>

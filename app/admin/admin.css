@@ -593,3 +593,23 @@ button.quick:disabled{opacity:.7;cursor:default}
 @keyframes ask-fade{from{opacity:0}}
 @keyframes ask-pop{from{opacity:0;transform:translateY(8px) scale(.98)}}
 @media (max-width:480px){.ask-acts{flex-direction:column-reverse}.ask-acts .btn{width:100%;justify-content:center}}
+
+/* Color-coded columns: Pipeline by phase, Leads by stage */
+.pl-col{--c:#8A7B6E;--t:#F1EBE2;background:var(--t);border-top:4px solid var(--c);border-radius:14px}
+.pl-col.g-seller,.pl-chip.g-seller{--c:#8A5A2B;--t:#F3E9DC}
+.pl-col.g-selling,.pl-chip.g-selling{--c:#B4532A;--t:#F8E6DC}
+.pl-col.g-delivery,.pl-chip.g-delivery{--c:#2F5F8A;--t:#E4ECF5}
+.pl-col.g-payouts,.pl-chip.g-payouts{--c:#2F6B3A;--t:#E5EFE5}
+.pl-col.g-done,.pl-chip.g-done{--c:#5B3489;--t:#EDE6F4}
+.pl-col.st-new{--c:#B4532A;--t:#F8E6DC}
+.pl-col.st-called{--c:#B7791F;--t:#F8EDD5}
+.pl-col.st-won{--c:#2F6B3A;--t:#E5EFE5}
+.pl-col.st-lost{--c:#8A7B6E;--t:#EEEAE5}
+.pl-col .pl-group{color:var(--c)}
+.pl-col .pl-n{background:var(--c);color:#fff}
+.pl-col .pl-card{border-left:3px solid var(--c)}
+.pl-col .pl-empty{border-color:color-mix(in srgb,var(--c) 35%,transparent);color:color-mix(in srgb,var(--c) 70%,#6B5E52)}
+.pl-col.over{background:color-mix(in srgb,var(--t) 70%,#fff);border-color:var(--c);border-top-color:var(--c);box-shadow:0 0 0 2px var(--c) inset}
+.pl-chip{--c:#8A7B6E}
+.pl-chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.pl-chip.has span{background:var(--c)}

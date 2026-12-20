@@ -135,7 +135,7 @@ export default function Pipeline() {
 
       <nav className="pl-jump" aria-label="Jump to a step">
         {STEPS.map((s, i) => (
-          <button key={s.id} type="button" className={`pl-chip${byStep[i].length ? ' has' : ''}`} onClick={() => document.getElementById(`pl-${s.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' })}>
+          <button key={s.id} type="button" className={`pl-chip g-${s.group.toLowerCase()}${byStep[i].length ? ' has' : ''}`} onClick={() => document.getElementById(`pl-${s.id}`)?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' })}>
             {s.label}<span>{byStep[i].length}</span>
           </button>
         ))}
