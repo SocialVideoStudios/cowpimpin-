@@ -426,3 +426,7 @@ body.pop-open{overflow:hidden}
 .product-points li{margin:4px 0}
 .product-buy{display:block;text-align:center;margin-top:18px}
 .product-note{font-size:13px;color:#7A6B5C;text-align:center;margin-top:10px!important}
+
+/* merch card: keep the hat logo in view on short (phone) cards */
+.shop-card img[src*="merch-hat"]{object-position:50% 0}
+.buy-only[hidden],.msg-buy[hidden],.msg-other[hidden]{display:none!important}

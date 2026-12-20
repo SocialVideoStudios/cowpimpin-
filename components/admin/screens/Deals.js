@@ -123,7 +123,14 @@ function DealEditor({ deal, onClose, onScheduleLoad }) {
           if (k === 'buyer_id' && (!p.referrer || p.referrer === 'None' || p.referrer === p._autoRef)) {
             const b = data.buyers.find((x) => String(x.id) === String(n.buyer_id));
             const r = b?.referrer && b.referrer !== 'None' ? b.referrer : 'None';
-            return { ...n, referrer: r, _autoRef: r };
+            n = { ...n, referrer: r, _autoRef: r };
+          }
+          // Name the deal "<cattle> to <buyer>" until someone types their own name.
+          if ((k === 'buyer_id' || k === 'listing_id') && (!p.title || p.title === p._autoTitle)) {
+            const l = data.listings.find((x) => String(x.id) === String(n.listing_id));
+            const b = data.buyers.find((x) => String(x.id) === String(n.buyer_id));
+            const t = [l?.name, b ? `to ${b.name}` : ''].filter(Boolean).join(' ');
+            if (t) n = { ...n, title: t, _autoTitle: t };
           }
           return n;
         }} onChange={(v) => { setDraft(v); setStage(v.stage); }}

@@ -93,7 +93,7 @@
       </span>
     </a>
     <a class="shop-card" href="/merch">
-      <img src="img/merch-hat.jpg" alt="Blue and white CowPimpin' trucker hat: Building relationships one cow at a time" width="800" height="1000" loading="lazy">
+      <picture><source media="(max-width:700px)" srcset="img/merch-hat-phone.jpg"><img src="img/merch-hat.jpg" alt="Blue and white CowPimpin' trucker hat: Building relationships one cow at a time" width="800" height="1000" loading="lazy"></picture>
       <span class="shop-tag">Merch</span>
       <span class="shop-body">
         <span class="shop-title">CowPimpin' hats</span>
@@ -196,7 +196,7 @@
         <label>Your name<input name="name" autocomplete="name" required></label>
         <label>Phone<input name="phone" type="tel" autocomplete="tel" required></label>
       </div>
-      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Email<input name="email" type="email" autocomplete="email" placeholder="Optional"></label>
       <fieldset>
         <legend>I'm looking to</legend>
         <div class="choices">
@@ -205,14 +205,22 @@
           <label><input type="radio" name="looking_to" value="Send a buyer"> Send a buyer</label>
         </div>
       </fieldset>
+      <div class="buy-only">
+        <div class="field-row">
+          <label>What kind of cattle?
+            <select name="want_kind"><option>Not sure yet</option><option>Bred cows or heifers</option><option>Pairs</option><option>Replacement heifers</option><option>Bulls</option><option>Feeder or stocker calves</option><option>Registered or seed stock</option></select></label>
+          <label>How many head?<input name="want_head" type="number" inputmode="numeric" min="1" placeholder="20"></label>
+        </div>
+        <label>Where are you?<input name="town" autocomplete="address-level2" placeholder="Town, state"></label>
+      </div>
       <div class="field-row">
         <label>Where did you find us?
           <select name="source">
-            <option>Facebook</option><option>Cattle Alert</option><option>Instagram</option><option>TikTok</option><option>YouTube</option><option>A friend or referral</option><option>Google</option><option>Other</option>
+            <option value="">Choose one…</option><option>Facebook</option><option>Cattle Alert</option><option>Instagram</option><option>TikTok</option><option>YouTube</option><option>A friend or referral</option><option>Google</option><option>Other</option>
           </select></label>
         <label>Who sent you?<input name="referred_by" placeholder="Their name"></label>
       </div>
-      <label>What are you looking for, or what do you have?<textarea name="message" rows="4" placeholder="Head count, class, weights, location…"></textarea></label>
+      <label><span class="msg-buy">Anything else Clay should know?</span><span class="msg-other" hidden>Tell Clay about it</span><textarea name="message" rows="4" placeholder="Weights, age, breed, when you need them…"></textarea></label>
       <input type="text" name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
       <button type="submit" class="btn btn-rust btn-full">Send to Clay</button>
       <p class="form-msg" id="formMsg" role="status"></p>
@@ -279,7 +287,7 @@
       <label>Your name<input name="name" autocomplete="name" required></label>
       <label>Phone<input name="phone" type="tel" autocomplete="tel" required></label>
     </div>
-    <label>Email<input name="email" type="email" autocomplete="email" required></label>
+    <label>Email<input name="email" type="email" autocomplete="email" placeholder="Optional"></label>
     <fieldset><legend>What kind?</legend>
       <div class="choices">
         <label><input type="radio" name="kind" value="Bred cows" checked> Bred cows</label>
@@ -312,7 +320,7 @@
         <label>Your name<input name="name" autocomplete="name" required></label>
         <label>Your phone<input name="phone" type="tel" autocomplete="tel" required></label>
       </div>
-      <label>Your email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Your email<input name="email" type="email" autocomplete="email" placeholder="Optional"></label>
     </fieldset>
     <fieldset><legend>The buyer</legend>
       <div class="field-row">
@@ -336,10 +344,10 @@
       <label>Your name<input name="name" autocomplete="name" required></label>
       <label>Phone<input name="phone" type="tel" autocomplete="tel" required></label>
     </div>
-    <label>Email<input name="email" type="email" autocomplete="email" required></label>
+    <label>Email<input name="email" type="email" autocomplete="email" placeholder="Optional"></label>
     <div class="field-row">
       <label>Where did you find us?
-        <select name="source"><option>Facebook</option><option>Cattle Alert</option><option>Instagram</option><option>TikTok</option><option>YouTube</option><option>A friend or referral</option><option>Google</option><option>Other</option></select></label>
+        <select name="source"><option value="">Choose one…</option><option>Facebook</option><option>Cattle Alert</option><option>Instagram</option><option>TikTok</option><option>YouTube</option><option>A friend or referral</option><option>Google</option><option>Other</option></select></label>
       <label>Who sent you?<input name="referred_by" placeholder="Their name"></label>
     </div>
     <div class="field-row">

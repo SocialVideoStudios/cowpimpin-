@@ -129,7 +129,7 @@ function Terms() {
   return (
     <div className="row">
       <Card className="grow" title="Standard deal terms" right={<span className="muted small">Shown on every deal</span>}>
-        <p className="muted">Laura and Clay write these once so nobody has to remember them on the phone.</p>
+        <p className="muted">Write these once so nobody has to remember them on the phone.</p>
         {f('deposit', 'Deposit', '__% at handshake, balance on delivery')}
         {f('weighing', 'Weighing and shrink', 'Pay weight at [where], __% pencil shrink')}
         {f('death_loss', 'Death loss in transit', 'Who covers it until the cattle are unloaded')}

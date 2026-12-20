@@ -1,3 +1,5 @@
+import BuyerPicker from './buyer-picker';
+import SellerPicker from './seller-picker';
 import { CATEGORIES, SOURCES, STAGES, PRICED_BY } from './store';
 
 export const LISTING_FIELDS = [
@@ -115,7 +117,7 @@ export const SELLER_FIELDS = [
 export const dealFields = (listings, buyers) => [
   { k: 'title', label: 'Deal name', req: true, placeholder: 'Baldy pairs to [buyer]' },
   { k: 'listing_id', label: 'Listing', type: 'select', options: listings.map((l) => ({ value: l.id, label: `${l.name} · ${l.head ?? '?'} hd` })), half: true },
-  { k: 'buyer_id', label: 'Buyer', type: 'select', options: buyers.map((b) => ({ value: b.id, label: b.name })), half: true },
+  { k: 'buyer_id', label: 'Buyer', type: 'custom', render: (value, onChange) => <BuyerPicker value={value} onChange={onChange} />, half: true },
   { k: 'stage', label: 'Stage', type: 'select', options: STAGES, blank: false, default: 'Offer', half: true },
   { k: 'priced_by', label: 'Priced by', type: 'select', options: PRICED_BY, blank: false, default: 'Per head', half: true },
   { k: 'price', label: 'Price ($)', type: 'money', half: true },
@@ -153,7 +155,7 @@ export const SPEND_FIELDS = [
 ];
 
 export const purchaseFields = (sellers, listings) => [
-  { k: 'seller_id', label: 'Seller', type: 'select', options: sellers.map((s) => ({ value: s.id, label: s.name })), req: true },
+  { k: 'seller_id', label: 'Seller', req: true, type: 'custom', render: (value, onChange) => <SellerPicker value={value} onChange={onChange} /> },
   { k: 'description', label: 'Cattle bought', req: true, placeholder: 'Baldy pairs · 25 pairs' },
   { k: 'listing_id', label: 'Listing it became', type: 'select', options: listings.map((l) => ({ value: l.id, label: l.name })), half: true },
   { k: 'head', label: 'Head', type: 'number', half: true },

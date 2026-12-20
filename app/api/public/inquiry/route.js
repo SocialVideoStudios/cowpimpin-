@@ -62,7 +62,7 @@ export async function POST(req) {
       const wants = [looking === 'Send a buyer' ? 'Sending a buyer.' : '', summary ? `${summary}.` : '', cut(b.message, 2000)].filter(Boolean).join(' ');
       await query(
         `INSERT INTO leads (name, phone, email, source, referrer, wants, categories, head, town, from_website) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true)`,
-        [name, phone, cut(b.email, 160), cut(b.source, 60) || 'Website', referrer, wants, KINDS[kind] || null, Number.isFinite(head) && head > 0 ? head : null, town || null]
+        [name, phone, cut(b.email, 160), /referral|friend/i.test(cut(b.source, 60)) ? 'Referral' : cut(b.source, 60) || 'Website', referrer, wants, KINDS[kind] || null, Number.isFinite(head) && head > 0 ? head : null, town || null]
       );
     }
     return json({ ok: true });

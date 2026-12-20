@@ -71,6 +71,22 @@
     }, 200);
   }
 
+  // Contact form: the "what kind / how many / where" questions are for buyers only.
+  var cf = document.getElementById('contactForm');
+  if (cf) {
+    var syncBuy = function () {
+      var v = (cf.querySelector('input[name=looking_to]:checked') || {}).value;
+      var buy = v === 'Buy cattle';
+      cf.querySelectorAll('.buy-only').forEach(function (el) { el.hidden = !buy; el.querySelectorAll('input,select').forEach(function (i) { i.disabled = !buy; }); });
+      cf.querySelectorAll('.msg-buy').forEach(function (el) { el.hidden = !buy; });
+      cf.querySelectorAll('.msg-other').forEach(function (el) { el.hidden = buy; });
+      var ta = cf.querySelector('textarea[name=message]');
+      if (ta) ta.placeholder = buy ? 'Weights, age, breed, when you need them…' : v === 'Sell cattle' ? 'Head count, class, weights, where they are…' : "Who they are and what they're after…";
+    };
+    cf.addEventListener('change', function (e) { if (e.target.name === 'looking_to') syncBuy(); });
+    syncBuy();
+  }
+
   // Show the floating Call Clay button once you're past the hero.
   var fc = document.getElementById('floatCall'), hero = document.querySelector('.hero');
   function onScroll() { if (fc) fc.classList.toggle('show', window.scrollY > (hero ? hero.offsetHeight - 120 : 160)); }
@@ -84,7 +100,7 @@
     e.preventDefault();
     if (!form.checkValidity()) {
       msg.style.color = '#9A3F1C';
-      msg.textContent = 'Please add your name, phone and email so Clay can reach you.';
+      msg.textContent = 'Please add your name and phone so Clay can reach you.';
       var bad = form.querySelector(':invalid');
       if (bad) bad.focus();
       return;

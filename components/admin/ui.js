@@ -242,6 +242,9 @@ export const listOf = (v) => String(v || '').split(',').map((x) => x.trim()).fil
 export function Field({ f, value, onChange }) {
   const id = `f-${f.k}`;
   const cls = `field${f.half ? ' half' : ''}${f.type === 'check' ? ' check' : ''}`;
+  if (f.type === 'custom') {
+    return <div className={`${cls} pick`}><span className="field-l">{f.label}{f.req && <em aria-hidden="true"> *</em>}</span>{f.render(value, onChange)}{f.hint && <small>{f.hint}</small>}</div>;
+  }
   if (f.type === 'section') {
     return <div className="form-sec"><span>{f.label}</span>{f.hint && <small>{f.hint}</small>}</div>;
   }

@@ -34,7 +34,7 @@ export default function Listings() {
         ? <TwoLine main={who ? `Sold to ${who}` : 'Sold (buyer not set)'} sub={t ? money(t) : null} />
         : <TwoLine main={who ? `Deal with ${who}` : 'Deal started'} sub={[sale.stage, t ? money(t) : ''].filter(Boolean).join(' · ')} />;
     }
-    if (l.status === 'Sold') return l.hy_history ? <span className="muted small">Sold before the manager</span> : <Badge kind="rust">Who bought it?</Badge>;
+    if (l.status === 'Sold') return l.hy_history ? <span className="muted small">Sold earlier on HerdYard</span> : <Badge kind="rust">Who bought it?</Badge>;
     if (l.hold_buyer_id) return <Badge kind="amber">Held for {buyersById.get(l.hold_buyer_id)?.name?.split(' ')[0] || 'a buyer'}</Badge>;
     const sends = data.sends.filter((x) => x.listing_id === l.id);
     if (!sends.length) return <span className="muted small">Not sent yet</span>;

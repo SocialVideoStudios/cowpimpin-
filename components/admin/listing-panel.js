@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAdmin, api, byId, dealTotal, matchLevel, buyerRank, buyerResting, pricePerHead, PRICED_BY } from './store';
 import { Modal, Badge, Btn, money, shortDate, today } from './ui';
 import { HY_MANAGE } from './shared';
+import BuyerPicker from './buyer-picker';
 
 const INTEREST = ['Interested', 'Wants a price', 'Passed', 'No answer'];
 const INTEREST_KIND = { Interested: 'green', 'Wants a price': 'amber', Passed: 'gray', 'No answer': 'gray' };
@@ -259,9 +260,9 @@ function RecordSale({ l, onClose, onBack }) {
       <p className="muted small">{l.name}{l.lot ? ` · Lot ${l.lot}` : ''}</p>
       <form className="form" onSubmit={save} data-champion-form="off" noValidate>
         <div className="form-grid">
-          <label className="field"><span className="field-l">Sold to *</span>
-            <select value={v.buyer_id} onChange={set('buyer_id')}><option value="">Choose the buyer…</option>{buyers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-            <small>Not on the list? Add them on the Buyers page first.</small></label>
+          <div className="field"><span className="field-l">Sold to *</span>
+            <BuyerPicker value={v.buyer_id} onChange={(id) => set('buyer_id')({ target: { value: String(id), type: 'select' } })} autoFocus={!v.buyer_id} />
+            <small>Finds buyers and leads. Not in the system yet? Add them right here.</small></div>
           <label className="field half"><span className="field-l">Head</span><input inputMode="numeric" value={v.head} onChange={set('head')} /></label>
           <label className="field half"><span className="field-l">Priced</span><select value={v.priced_by} onChange={set('priced_by')}>{PRICED_BY.map((p) => <option key={p}>{p}</option>)}</select></label>
           <label className="field half"><span className="field-l">Sold for ($) *</span><input inputMode="decimal" value={v.price} onChange={set('price')} placeholder="2,450" /></label>
@@ -291,8 +292,8 @@ function HoldForm({ l, onClose, onBack }) {
     <Modal title="Hold for a buyer" onClose={onClose}>
       <p className="muted small">{l.name}. While it's held it shows as Pending. If no deposit comes by the date, it opens back up and the next interested buyer goes on Clay's call list.</p>
       <div className="form">
-        <label className="field"><span className="field-l">Holding for</span>
-          <select value={buyer} onChange={(e) => setBuyer(e.target.value)}><option value="">Choose…</option>{buyers.map((b) => <option key={b.id} value={b.id}>{b.name}{interested.has(b.id) ? ' (interested)' : ''}</option>)}</select></label>
+        <div className="field"><span className="field-l">Holding for</span>
+          <BuyerPicker value={buyer} onChange={(id) => setBuyer(id)} /></div>
         <div className="field"><span className="field-l">Until</span>
           <div className="chips seg">{[['2 days', 2], ['3 days', 3], ['1 week', 7]].map(([t, n]) => <button key={t} type="button" className={`chip${until === inDays(n) ? ' on' : ''}`} onClick={() => setUntil(inDays(n))}>{t}</button>)}</div>
           <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} style={{ marginTop: 8 }} /></div>

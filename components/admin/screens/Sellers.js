@@ -37,7 +37,7 @@ export default function Sellers() {
         actions={<>
           <Btn kind="ghost" onClick={copyLink}>Copy seller form link</Btn>
           <Btn kind="ghost" onClick={() => setSellerEdit({})}>+ Add a seller</Btn>
-          <Btn onClick={() => setPurchaseEdit({})} disabled={!data.sellers.length}>+ Record a purchase</Btn>
+          <Btn onClick={() => setPurchaseEdit({})}>+ Record a purchase</Btn>
         </>} />
 
       {subs.length > 0 && (
@@ -69,7 +69,7 @@ export default function Sellers() {
 
       <Card pad={false} title="Purchases from sellers" right={<span className="muted small">What Clay bought, and whether the seller is paid</span>}>
         <Table minWidth={860} rows={P} onRow={(p) => setPurchaseEdit(p)}
-          empty={<Empty title={data.sellers.length ? 'No purchases recorded yet.' : 'No sellers yet.'} action={<Btn onClick={() => (data.sellers.length ? setPurchaseEdit({}) : setSellerEdit({}))}>{data.sellers.length ? '+ Record a purchase' : '+ Add a seller'}</Btn>}>Record what Clay buys so it ties to the sale later.</Empty>}
+          empty={<Empty title={data.sellers.length ? 'No purchases recorded yet.' : 'No sellers yet.'} action={<Btn onClick={() => setPurchaseEdit({})}>+ Record a purchase</Btn>}>Record what Clay buys so it ties to the sale later.</Empty>}
           cols={[
             { key: 's', label: 'Seller', w: '17%', render: (p) => { const s = sellers.get(p.seller_id); return <TwoLine main={s ? <button type="button" className="linkbtn ink" onClick={() => setSellerEdit(s)}>{s.name}</button> : '—'} sub={s?.town} />; } },
             { key: 'description', label: 'Cattle bought', w: '25%', render: (p) => <TwoLine main={p.description} sub={p.listing_id ? `Listed as ${listings.get(p.listing_id)?.name || 'a listing'}` : null} /> },
