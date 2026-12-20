@@ -192,7 +192,13 @@
         <select name="source"><option>Facebook</option><option>Cattle Alert</option><option>Instagram</option><option>TikTok</option><option>YouTube</option><option>A friend or referral</option><option>Google</option><option>Other</option></select></label>
       <label>Who sent you?<input name="referred_by" placeholder="Their name"></label>
     </div>
-    <label>What are you looking for?<textarea name="message" rows="3" placeholder="Head count, class, weights, location…"></textarea></label>
+    <div class="field-row">
+      <label>What kind of cattle?
+        <select name="want_kind"><option>Not sure yet</option><option>Bred cows or heifers</option><option>Pairs</option><option>Replacement heifers</option><option>Bulls</option><option>Feeder or stocker calves</option><option>Registered or seed stock</option></select></label>
+      <label>How many head?<input name="want_head" type="number" inputmode="numeric" min="1" placeholder="20"></label>
+    </div>
+    <label>Where are you?<input name="town" autocomplete="address-level2" placeholder="Town, state"></label>
+    <label>Anything else Clay should know?<textarea name="message" rows="3" placeholder="Weights, age, breed, when you need them…"></textarea></label>
     <input type="hidden" name="looking_to" value="Buy cattle">
     <input type="text" name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
     <button type="submit" class="btn btn-rust btn-full">Send to Clay</button>

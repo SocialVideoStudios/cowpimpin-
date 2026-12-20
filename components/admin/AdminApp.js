@@ -155,8 +155,10 @@ function Shell({ user, onSignOut }) {
     try {
       const r = await api('/api/herdyard/sync', { method: 'POST', body: { force } });
       setHy({ busy: false, last: r.last, total: r.total, error: '' });
-      if (!r.skipped) await reload('listings');
-      if (force) say(r.added ? `Synced with HerdYard. ${r.added} new listing${r.added === 1 ? '' : 's'}.` : 'Synced with HerdYard. Everything is up to date.');
+      if (!r.skipped) { await reload('listings'); if (r.calls) await reload('tasks'); }
+      const callsMsg = r.calls ? ` ${r.calls} matching buyer${r.calls === 1 ? '' : 's'} added to the call list.` : '';
+      if (!r.skipped && r.added) say(`${r.added} new listing${r.added === 1 ? '' : 's'} from HerdYard.${callsMsg}`);
+      else if (force) say('Synced with HerdYard. Everything is up to date.');
     } catch (e) {
       if (e.status === 401) { onSignOut(); return; }
       setHy((p) => ({ ...p, busy: false, error: e.message }));

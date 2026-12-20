@@ -1,0 +1,32 @@
+name: Clay's morning text
+
+# Every 15 minutes from about 4 to 9:45 AM Texas time (summer and winter).
+# The site decides whether it's time: it only sends once a day, at the time,
+# and on the days chosen in the admin's Settings > Morning text.
+on:
+  schedule:
+    - cron: '*/15 9-15 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      # Change this when the site moves to its own domain.
+      SITE_URL: https://cow-pimpin.herdyardsite.com
+      MORNING_KEY: ${{ secrets.MORNING_KEY }}
+    steps:
+      - name: Ask the site to send the morning text if it's time
+        run: |
+          if [ -z "$MORNING_KEY" ]; then
+            echo "No MORNING_KEY secret yet. Make one in the admin: Settings > Morning text > Make the schedule key."
+            exit 0
+          fi
+          RESP=$(curl -sS -w '\n%{http_code}' -X POST "$SITE_URL/api/morning/run" -H "Authorization: Bearer $MORNING_KEY")
+          CODE=$(echo "$RESP" | tail -n1); BODY=$(echo "$RESP" | sed '$d')
+          echo "HTTP $CODE: $BODY"
+          [ "$CODE" = 200 ] || { echo "::error::The site couldn't send the morning text."; exit 1; }

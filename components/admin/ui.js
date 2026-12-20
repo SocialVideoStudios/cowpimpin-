@@ -31,7 +31,18 @@ export const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 export const telHref = (p) => (p ? `tel:${String(p).replace(/[^\d+]/g, '')}` : undefined);
-export const smsHref = (p) => (p ? `sms:${String(p).replace(/[^\d+]/g, '')}` : undefined);
+export const smsHref = (p, body) => (p ? `sms:${String(p).replace(/[^\d+]/g, '')}${body ? `?&body=${encodeURIComponent(body)}` : ''}` : undefined);
+
+// Download rows as a spreadsheet file (opens in Excel, Numbers or Google Sheets).
+export function downloadCsv(filename, header, rows) {
+  const cell = (c) => `"${String(c ?? '').replace(/"/g, '""')}"`;
+  const csv = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
 // ---------- small pieces ----------
 const BADGE = {

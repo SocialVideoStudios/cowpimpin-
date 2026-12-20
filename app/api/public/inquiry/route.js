@@ -6,6 +6,16 @@ export const dynamic = 'force-dynamic';
 const hits = globalThis.__cpHits || (globalThis.__cpHits = new Map());
 const cut = (v, n = 300) => String(v ?? '').trim().slice(0, n);
 
+// "What kind of cattle?" on the website, mapped to the admin's wish-list categories.
+const KINDS = {
+  'Bred cows or heifers': 'Bred females, Bred heifers',
+  'Pairs': 'Pairs',
+  'Replacement heifers': 'Replacement heifers',
+  'Bulls': 'Herd sire',
+  'Feeder or stocker calves': 'Feeder, Stocker',
+  'Registered or seed stock': 'Registered, Seed stock',
+};
+
 // Public forms on the website: "Contact Clay" and "Got cattle to sell?".
 // Buyers and referrals become leads; sellers become seller submissions.
 export async function POST(req) {
@@ -31,8 +41,8 @@ export async function POST(req) {
       if (!buyer) return fail("Please add the buyer's name.");
       const contact = [name, phone, cut(b.email, 160)].filter(Boolean).join(', ');
       await query(
-        `INSERT INTO leads (name, phone, email, source, referrer, wants, from_website) VALUES ($1,$2,$3,'Referral',$4,$5,true)`,
-        [buyer, cut(b.buyer_phone, 40), '', name, `${cut(b.message, 1500)}${b.message ? ' ' : ''}(Sent by ${contact})`.trim()]
+        `INSERT INTO leads (name, phone, email, source, referrer, referrer_phone, wants, from_website) VALUES ($1,$2,$3,'Referral',$4,$5,$6,true)`,
+        [buyer, cut(b.buyer_phone, 40), '', name, phone || null, `${cut(b.message, 1500)}${b.message ? ' ' : ''}(Sent by ${contact})`.trim()]
       );
       return json({ ok: true });
     }
@@ -45,10 +55,14 @@ export async function POST(req) {
       );
     } else {
       const referrer = cut(b.referred_by, 120) || 'None';
-      const wants = (looking === 'Send a buyer' ? 'Sending a buyer. ' : '') + cut(b.message, 2000);
+      const kind = cut(b.want_kind, 60);
+      const head = parseInt(cut(b.want_head, 10), 10);
+      const town = cut(b.town, 120);
+      const summary = [kind && kind !== 'Not sure yet' ? kind : '', Number.isFinite(head) && head > 0 ? `${head} head` : '', town ? `near ${town}` : ''].filter(Boolean).join(', ');
+      const wants = [looking === 'Send a buyer' ? 'Sending a buyer.' : '', summary ? `${summary}.` : '', cut(b.message, 2000)].filter(Boolean).join(' ');
       await query(
-        `INSERT INTO leads (name, phone, email, source, referrer, wants, from_website) VALUES ($1,$2,$3,$4,$5,$6,true)`,
-        [name, phone, cut(b.email, 160), cut(b.source, 60) || 'Website', referrer, wants]
+        `INSERT INTO leads (name, phone, email, source, referrer, wants, categories, head, town, from_website) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true)`,
+        [name, phone, cut(b.email, 160), cut(b.source, 60) || 'Website', referrer, wants, KINDS[kind] || null, Number.isFinite(head) && head > 0 ? head : null, town || null]
       );
     }
     return json({ ok: true });

@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
 import { useAdmin, matchLevel } from '../store';
-import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, shortDate, telHref, smsHref } from '../ui';
+import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, shortDate, telHref, smsHref, downloadCsv, today } from '../ui';
 import { LEAD_FIELDS, BUYER_FIELDS, TASK_FIELDS } from '../forms';
+import { HY_MANAGE } from '../shared';
 
 const KIND_BADGE = { Match: 'rust', 'Wants a price': 'amber', 'New lead': 'blue', 'Follow-up': 'gray', Seller: 'purple' };
 
@@ -76,15 +77,18 @@ function Leads() {
   const [edit, setEdit] = useState(null);
   async function toBuyer(l) {
     try {
-      const b = await create('buyers', { name: l.name, phone: l.phone, email: l.email, source: l.source, referrer: l.referrer, looking_for: l.wants });
-      await update('leads', l.id, { buyer_id: b.id });
-      say('Buyer added. Fill in their wish list so they show up in matches.');
+      const wish = { looking_for: l.wants, categories: l.categories || null, town: l.town || null };
+      if (l.head) { wish.head_min = Math.max(1, Math.round(l.head * 0.75)); wish.head_max = Math.round(l.head * 1.25); }
+      const b = await create('buyers', { name: l.name, phone: l.phone, email: l.email, source: l.source, referrer: l.referrer, ...wish });
+      await update('leads', l.id, { buyer_id: b.id, status: l.status === 'New' ? 'Called' : l.status });
+      say(l.categories ? 'Buyer added with their wish list from the website. They will show up in matches.' : 'Buyer added. Fill in their wish list so they show up in matches.');
       go(`/admin/buyers/${b.id}`);
     } catch (e) { say(e.message, true); }
   }
   return (
     <>
-      <div className="bar-row"><p className="muted">Every inquiry: from the website, Messenger, calls and texts. Source and referrer are required.</p><Btn onClick={() => setEdit({})}>+ Log a lead</Btn></div>
+      <div className="bar-row"><p className="muted">Every inquiry: from the website, Messenger, calls and texts. Source and referrer are required.</p><span className="btn-row"><Btn kind="ghost" disabled={!data.leads.length} onClick={() => downloadCsv(`cowpimpin-leads-${today()}.csv`, ['Name', 'Phone', 'Email', 'Wants', 'Kind', 'Head', 'Where', 'Source', 'Referred by', 'Referrer phone', 'Status', 'Date'], data.leads.map((l) => [l.name, l.phone, l.email, l.wants, l.categories, l.head, l.town, l.source, l.referrer, l.referrer_phone, l.status, String(l.created_at).slice(0, 10)]))}>Export</Btn><Btn onClick={() => setEdit({})}>+ Log a lead</Btn></span></div>
+      <p className="note">Questions buyers send from a HerdYard listing (its cart or contact button) go to HerdYard, not here. Check them in <a href={HY_MANAGE} target="_blank" rel="noopener noreferrer">HerdYard ↗</a> and log the good ones with "+ Log a lead" so they get called.</p>
       <Card pad={false}>
         <Table minWidth={860} rows={data.leads} onRow={(l) => setEdit(l)}
           empty={<Empty title="No leads yet.">Website inquiries arrive here automatically. Log Messenger, call and text leads with the button above.</Empty>}
@@ -154,6 +158,7 @@ function WishLists() {
       )}
       <Card pad={false} title="Buyer wish lists" right={<>
         <input type="search" className="search sm" placeholder="Search buyers…" aria-label="Search buyers" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Btn small kind="ghost" disabled={!data.buyers.length} onClick={() => downloadCsv(`cowpimpin-buyers-${today()}.csv`, ['Name', 'Phone', 'Email', 'Town', 'Looking for', 'Categories', 'Head min', 'Head max', 'Haul limit (mi)', 'Freight', 'Pays', 'Source', 'Referred by', 'Notes'], data.buyers.map((b) => [b.name, b.phone, b.email, b.town, b.looking_for, b.categories, b.head_min, b.head_max, b.haul_limit, b.freight, b.pays, b.source, b.referrer, b.notes]))}>Export buyers</Btn>
         <Btn small onClick={() => setAdding(true)}>+ Add a buyer</Btn>
       </>}>
         <Table minWidth={860} rows={buyers} onRow={(b) => go(`/admin/buyers/${b.id}`)}

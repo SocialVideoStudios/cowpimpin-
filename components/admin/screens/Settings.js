@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useAdmin, api, byId } from '../store';
+import { morningMessage } from '@/lib/morning-message';
 import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, ago, copyText, today } from '../ui';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -21,24 +22,8 @@ export default function Settings({ onSignOut }) {
   );
 }
 
-export function morningMessage(data, cfg) {
-  const t = today();
-  const tasks = data.tasks.filter((x) => !x.done);
-  const leads = data.leads.filter((x) => x.status === 'New');
-  const calls = [...tasks.map((x) => `${x.person}${x.reason ? ` (${x.reason.toLowerCase()})` : ''}`), ...leads.map((x) => `${x.name} (new lead)`)];
-  const deposits = data.deals.filter((d) => d.stage === 'Deposit' && !d.deposit_paid);
-  const sellerOwed = data.purchases.filter((p) => !p.seller_paid && p.due_on && String(p.due_on).slice(0, 10) <= t);
-  const loads = data.loads.filter((l) => String(l.pickup_date || '').slice(0, 10) === t && l.status !== 'Delivered');
-  const deals = byId(data.deals);
-  const subs = data.submissions.filter((s) => s.status === 'New');
-  const parts = ["Mornin' Clay. Here's today:"];
-  if (cfg.calls) parts.push(calls.length ? `Calls: ${calls.length}. Start with ${calls.slice(0, 2).join(' and ')}${calls.length > 2 ? `, +${calls.length - 2} more` : ''}.` : 'Calls: nobody on the list.');
-  if (cfg.money && (deposits.length || sellerOwed.length)) parts.push(`Money: ${[deposits.length ? `${deposits.length} deposit${deposits.length > 1 ? 's' : ''} due (${deposits.map((d) => d.title).join(', ')})` : '', sellerOwed.length ? `${sellerOwed.length} seller payment${sellerOwed.length > 1 ? 's' : ''} due` : ''].filter(Boolean).join('; ')}.`);
-  if (cfg.loads && loads.length) parts.push(`Loads: ${loads.map((l) => `${deals.get(l.deal_id)?.title || 'load'}${l.pickup_time ? ` at ${l.pickup_time}` : ''}${l.trucker ? ` with ${l.trucker}` : ''}`).join('; ')}.`);
-  if (cfg.sellers && subs.length) parts.push(`New: ${subs.length} seller${subs.length > 1 ? 's' : ''} sent in cattle.`);
-  if (cfg.market && data.market_prices[0]) parts.push(`Market: ${data.market_prices[0].class} ${data.market_prices[0].price_range || ''}.`);
-  return parts.join('\n\n');
-}
+// Built in lib/morning-message.js so the server sends exactly what this page previews.
+export { morningMessage } from '@/lib/morning-message';
 
 function Morning() {
   const { data, settings, saveSetting, say, user } = useAdmin();
@@ -53,7 +38,6 @@ function Morning() {
     <div className="row">
       <Card className="grow" title="Clay's morning text" right={<Badge kind={cfg.on ? 'green' : 'gray'}>{cfg.on ? 'On' : 'Off'}</Badge>}>
         <p className="muted">One text with his whole day, so he never has to open the admin.</p>
-        <div className="info small">Sending texts automatically needs a texting service (like Twilio) connected to the site. Until then, the message is built here every morning: copy it and text it to Clay, or ask about connecting a texting service.</div>
         <div className="form-grid">
           <label className="field half"><span className="field-l">Send to</span><input value={cfg.phone || ''} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, phone: e.target.value })} /></label>
           <label className="field half"><span className="field-l">Time</span><select value={cfg.time || '6:00 AM'} disabled={!canEdit} onChange={(e) => setCfg({ ...cfg, time: e.target.value })}>{['5:30 AM', '6:00 AM', '6:30 AM', '7:00 AM'].map((t) => <option key={t}>{t}</option>)}</select></label>
@@ -65,14 +49,71 @@ function Morning() {
         {chk('on', 'Morning text is on')}
         {canEdit && <div><Btn onClick={async () => { try { await saveSetting('morning_text', cfg); say('Morning text settings saved.'); } catch (e) { say(e.message, true); } }}>Save settings</Btn></div>}
       </Card>
-      <Card className="narrow" title="Today's message">
+      <div className="narrow stack">
+      <Texting canEdit={canEdit} owner={user.role === 'owner'} />
+      <Card title="Today's message">
         <div className="sms">{msg}</div>
         <div className="btn-row">
           <Btn onClick={async () => { const ok = await copyText(msg); say(ok ? 'Copied.' : 'Could not copy.', !ok); }}>Copy message</Btn>
           {cfg.phone && <a className="btn btn-ghost" href={`sms:${String(cfg.phone).replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(msg)}`}>Open in Messages</a>}
         </div>
       </Card>
+      </div>
     </div>
+  );
+}
+
+// Texting through Twilio, plus the schedule key GitHub uses to trigger the daily send.
+function Texting({ canEdit, owner }) {
+  const { say } = useAdmin();
+  const [st, setSt] = useState(null);
+  const [form, setForm] = useState({ sid: '', token: '', from: '' });
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState('');
+  async function load() { try { setSt(await api('/api/morning')); } catch (e) { setSt({ error: e.message }); } }
+  useEffect(() => { if (canEdit) load(); }, [canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!canEdit) return null;
+  const act = async (action, extra = {}, done = '') => {
+    setBusy(action);
+    try { const r = await api('/api/morning', { method: 'POST', body: { action, ...extra } }); if (done) say(done); await load(); return r; }
+    catch (e) { say(e.message, true); return null; }
+    finally { setBusy(''); }
+  };
+  const t = st?.twilio;
+  const last = st?.last;
+  return (
+    <Card title="Sending" right={t ? <Badge kind={t.connected ? 'green' : 'gray'}>{t.connected ? 'Texting on' : 'Not connected'}</Badge> : null}>
+      {!st ? <p className="muted small">Checking…</p> : st.error ? <p className="muted small">{st.error}</p> : t.connected ? (
+        <>
+          <p className="small">Texts come from <strong>{t.from}</strong> (Twilio account {t.account}).</p>
+          {last && <p className="muted small">Last text: {new Date(last.at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}{last.ok ? (last.test ? ' (test)' : '') : ` · didn't send: ${last.error}`}</p>}
+          <div className="btn-row">
+            <Btn small onClick={() => act('test', {}, 'Sent. Check the phone.')} disabled={!!busy}>{busy === 'test' ? 'Sending…' : 'Send it now'}</Btn>
+            {owner && <Btn small kind="ghost" onClick={() => { if (confirm('Disconnect Twilio? The morning text will stop sending.')) act('disconnect', {}, 'Twilio disconnected.'); }} disabled={!!busy}>Disconnect</Btn>}
+          </div>
+          <hr className="sep" />
+          <p className="small"><strong>Daily schedule.</strong> {st.keyMade ? `Schedule key made ${new Date(st.keyMade).toLocaleDateString()}.` : 'Not set up yet.'}</p>
+          {owner && !key && <Btn small kind="ghost" onClick={async () => { if (st.keyMade && !confirm('Make a new key? The old one stops working.')) return; const r = await act('key'); if (r?.key) setKey(r.key); }} disabled={!!busy}>{st.keyMade ? 'Make a new schedule key' : 'Make the schedule key'}</Btn>}
+          {key && (
+            <div className="keybox">
+              <p className="small">Copy this now. It won't be shown again.</p>
+              <code>{key}</code>
+              <Btn small onClick={async () => { const ok = await copyText(key); say(ok ? 'Key copied.' : 'Could not copy.', !ok); }}>Copy key</Btn>
+              <p className="muted small">In GitHub, open the site's repo › Settings › Secrets and variables › Actions › New repository secret. Name it <strong>MORNING_KEY</strong> and paste the key. The text then goes out on its own at the time set here.</p>
+            </div>
+          )}
+        </>
+      ) : owner ? (
+        <form className="form" data-champion-form="off" onSubmit={(e) => { e.preventDefault(); act('connect', form, 'Twilio connected.').then((r) => r && setForm({ sid: '', token: '', from: '' })); }}>
+          <p className="muted small">Sending real texts needs a <a href="https://www.twilio.com/try-twilio" target="_blank" rel="noopener noreferrer">Twilio account</a> (about $1 a month for the number plus about a cent a text). From the Twilio Console, copy the three items below.</p>
+          <label className="field"><span className="field-l">Account SID</span><input value={form.sid} onChange={(e) => setForm({ ...form, sid: e.target.value })} placeholder="AC…" autoComplete="off" spellCheck="false" /></label>
+          <label className="field"><span className="field-l">Auth Token</span><input type="password" value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} autoComplete="new-password" /></label>
+          <label className="field"><span className="field-l">Twilio phone number</span><input value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} placeholder="(979) 555-0123" /></label>
+          <p className="muted small">The token is stored on the site's server and never shown again, even here.</p>
+          <Btn type="submit" small disabled={!!busy}>{busy === 'connect' ? 'Connecting…' : 'Connect Twilio'}</Btn>
+        </form>
+      ) : <p className="muted small">Texting isn't connected. The owner can connect a Twilio account here. Until then, copy today's message below and text it to Clay.</p>}
+    </Card>
   );
 }
 

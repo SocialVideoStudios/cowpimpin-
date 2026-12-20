@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, monthStart } from '../store';
+import { useAdmin, monthStart, byId } from '../store';
+import { needsHySold } from './Deals';
 import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago } from '../ui';
 import { StatusPicker, copyListingLink, HY_MANAGE } from '../shared';
 import { LEAD_FIELDS } from '../forms';
@@ -15,6 +16,8 @@ export default function Dashboard() {
   const ms = monthStart();
   const sold = L.filter((l) => l.status === 'Sold' && l.sold_date && String(l.sold_date).slice(0, 10) >= ms);
   const stillPosted = L.filter((l) => l.status === 'Sold' && l.still_posted);
+  const byListing = byId(L);
+  const hyUnsold = [...new Map(data.deals.map((d) => needsHySold(d, byListing)).filter(Boolean).map((l) => [l.id, l])).values()];
   const toCall = [
     ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, name: t.person, why: t.kind || 'Follow-up', note: t.reason, at: t.created_at })),
     ...data.leads.filter((l) => l.status === 'New').map((l) => ({ key: `l${l.id}`, name: l.name, why: 'New lead', note: [l.wants, l.source].filter(Boolean).join(' · '), at: l.created_at })),
@@ -51,6 +54,12 @@ export default function Dashboard() {
         <Stat label="Buyers to call" value={toCall.length} sub={waitingPrice ? `${waitingPrice} waiting on a price` : 'call list'} tone="rust" />
       </section>
 
+      {hyUnsold.length > 0 && (
+        <div className="alert" role="alert">
+          <span><strong>Still for sale on HerdYard:</strong> {hyUnsold.map((l) => l.name).join(', ')}. The deal has shipped or been paid. Mark {hyUnsold.length > 1 ? 'them' : 'it'} sold in HerdYard.</span>
+          <a className="linkbtn" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">Open HerdYard ↗</a>
+        </div>
+      )}
       {stillPosted.length > 0 && (
         <div className="alert" role="alert">
           <span><strong>{stillPosted.length} sold group{stillPosted.length > 1 ? 's' : ''} still posted</strong> on social: {stillPosted.map((l) => l.name).join(', ')}. Pull the posts, then mark them done.</span>

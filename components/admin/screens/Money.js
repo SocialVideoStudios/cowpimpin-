@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useAdmin, byId, dealTotal, referralFee, hasReferrer, FINDERS_FEE } from '../store';
-import { PageHead, Tabs, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, money, shortDate, today } from '../ui';
+import { PageHead, Tabs, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, money, shortDate, today, telHref } from '../ui';
 import { SPEND_FIELDS } from '../forms';
 
 function since(period) {
@@ -102,10 +102,14 @@ function Payouts() {
   const paidMonth = rows.filter((d) => d.referral_paid && day(d.referral_paid_on) >= ms);
   const headMonth = rows.filter((d) => day(d.closed_on) >= ms).reduce((a, d) => a + (Number(d.head) || 0), 0);
   const pending = data.deals.filter((d) => d.stage !== 'Paid' && hasReferrer(d.referrer));
+  // A referrer's phone, from the website's "send Clay a buyer" form.
+  const refPhone = new Map();
+  for (const l of data.leads) if (hasReferrer(l.referrer) && l.referrer_phone && !refPhone.has(l.referrer.toLowerCase())) refPhone.set(l.referrer.toLowerCase(), l.referrer_phone);
+  const phoneOf = (name) => refPhone.get(String(name || '').toLowerCase());
 
   function exportCsv() {
-    const lines = [['Referrer', 'Buyer', 'Deal', 'Closed', 'Head', 'Fee', 'Paid', 'Paid on', 'Check']];
-    for (const d of rows) lines.push([d.referrer, buyers.get(d.buyer_id)?.name || '', d.title, day(d.closed_on), d.head || 0, referralFee(d), d.referral_paid ? 'Yes' : 'No', day(d.referral_paid_on), d.referral_check || '']);
+    const lines = [['Referrer', 'Referrer phone', 'Buyer', 'Deal', 'Closed', 'Head', 'Fee', 'Paid', 'Paid on', 'Check']];
+    for (const d of rows) lines.push([d.referrer, phoneOf(d.referrer) || '', buyers.get(d.buyer_id)?.name || '', d.title, day(d.closed_on), d.head || 0, referralFee(d), d.referral_paid ? 'Yes' : 'No', day(d.referral_paid_on), d.referral_check || '']);
     const csv = lines.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
@@ -128,7 +132,7 @@ function Payouts() {
         <Table minWidth={820} rows={rows}
           empty={<Empty title="No finder's fees yet.">Deals with a referrer show here once they're marked Paid.</Empty>}
           cols={[
-            { key: 'referrer', label: 'Referrer', w: '18%', render: (d) => <TwoLine main={d.referrer} sub={`sent ${buyers.get(d.buyer_id)?.name || 'a buyer'}`} /> },
+            { key: 'referrer', label: 'Referrer', w: '18%', render: (d) => <TwoLine main={d.referrer} sub={<>sent {buyers.get(d.buyer_id)?.name || 'a buyer'}{phoneOf(d.referrer) && <> · <a href={telHref(phoneOf(d.referrer))}>{phoneOf(d.referrer)}</a></>}</>} /> },
             { key: 'title', label: 'Deal', w: '24%', render: (d) => <TwoLine main={d.title} sub={d.closed_on ? `Closed ${shortDate(d.closed_on)}` : null} /> },
             { key: 'head', label: 'Head', w: '8%' },
             { key: 'fee', label: "Finder's fee", w: '20%', render: (d) => <>{d.head || 0} × $50 = <strong>{money(referralFee(d))}</strong></> },
