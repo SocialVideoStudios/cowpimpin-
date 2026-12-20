@@ -52,7 +52,8 @@ export function PaySeller({ row, onClose, onPaid }) {
     <Modal title={`Pay ${seller?.name || 'the seller'}`} onClose={onClose}>
       <p className="muted small">{row.listing?.name || row.label}</p>
       {row.total ? <p className="sale-total">Sold for <strong>{money(row.total)}</strong> − Clay's commission <strong>{money(row.commission)}</strong> = <strong>{money(row.total - row.commission)}</strong></p> : null}
-      {row.deal && row.usual && <p className="note">This sale has no commission of its own, so Clay's usual rate is used. Change the amount if this one was different.</p>}
+      {row.deal && row.usual && row.commission > 0 && <p className="note">This sale has no commission of its own, so Clay's usual rate is used. Change the amount if this one was different.</p>}
+      {row.deal && !row.commission && <p className="note">Clay's commission isn't set on this sale, so the amount below is the full sale. Take his commission out before paying.</p>}
       <div className="form-grid">
         <label className="field half"><span className="field-l">Amount paid to the seller</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label className="field half"><span className="field-l">Paid on</span><input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></label>
