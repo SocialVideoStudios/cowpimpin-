@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, matchLevel, findDuplicate, lastTalk, buyerRank } from '../store';
+import { useAdmin, matchLevel, findDuplicate, lastTalk, buyerRank, leadMatches } from '../store';
 import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, ago, shortDate, telHref, smsHref, downloadCsv, today, money } from '../ui';
 import { LEAD_FIELDS, BUYER_QUICK_FIELDS, TASK_FIELDS } from '../forms';
 import ListingPanel from '../listing-panel';
@@ -34,7 +34,7 @@ function ToCall() {
   const [adding, setAdding] = useState(false);
   const items = [
     ...data.tasks.filter((t) => !t.done).map((t) => ({ key: `t${t.id}`, type: 'task', id: t.id, name: t.person, phone: t.phone, kind: t.kind || 'Follow-up', note: t.reason, due: t.due, at: t.created_at })),
-    ...data.leads.filter((l) => l.status === 'New').map((l) => ({ key: `l${l.id}`, type: 'lead', id: l.id, name: l.name, phone: l.phone, kind: 'New lead', note: [l.wants, l.source, l.referrer && l.referrer !== 'None' ? `referred by ${l.referrer}` : ''].filter(Boolean).join(' · '), at: l.created_at })),
+    ...data.leads.filter((l) => l.status === 'New').map((l) => ({ key: `l${l.id}`, type: 'lead', id: l.id, name: l.name, phone: l.phone, kind: 'New lead', note: [l.wants, l.source, l.referrer && l.referrer !== 'None' ? `referred by ${l.referrer}` : ''].filter(Boolean).join(' · '), match: leadMatches(l, data.listings).map((x) => x.name).join(', '), at: l.created_at })),
   ];
   async function done(it) {
     try {
@@ -52,6 +52,7 @@ function ToCall() {
             <article key={it.key} className="call-card">
               <div className="li-top"><strong>{it.name}</strong><Badge kind={KIND_BADGE[it.kind] || 'gray'}>{it.kind}</Badge></div>
               <p className="muted small">{it.note || 'No note'}{it.due ? ` · by ${shortDate(it.due)}` : ''} · {ago(it.at)}</p>
+              {it.match && <p className="match-hint">Matches: {it.match}</p>}
               <div className="call-acts">
                 {it.phone ? <a className="btn btn-primary" href={telHref(it.phone)}>Call</a> : <span className="btn btn-ghost disabled" aria-disabled="true">No phone</span>}
                 {it.phone && <a className="btn btn-ghost" href={smsHref(it.phone)}>Text</a>}
@@ -80,7 +81,7 @@ function Leads() {
     const dup = findDuplicate(data.buyers, l);
     if (dup) {
       if (confirm(`This looks like ${dup.name}, who's already a buyer. Link this lead to them instead of adding a new buyer?`)) {
-        await update('leads', l.id, { buyer_id: dup.id, status: l.status === 'New' ? 'Called' : l.status });
+        await update('leads', l.id, { buyer_id: dup.id });
         say(`Linked to ${dup.name}.`); go(`/admin/buyers/${dup.id}`); return;
       }
     }
@@ -88,7 +89,7 @@ function Leads() {
       const wish = { looking_for: l.wants, categories: l.categories || null, town: l.town || null };
       if (l.head) { wish.head_min = Math.max(1, Math.round(l.head * 0.75)); wish.head_max = Math.round(l.head * 1.25); }
       const b = await create('buyers', { name: l.name, phone: l.phone, email: l.email, source: l.source, referrer: l.referrer, ...wish });
-      await update('leads', l.id, { buyer_id: b.id, status: l.status === 'New' ? 'Called' : l.status });
+      await update('leads', l.id, { buyer_id: b.id });
       say(l.categories ? 'Buyer added with their wish list from the website. They will show up in matches.' : 'Buyer added. Fill in their wish list so they show up in matches.');
       go(`/admin/buyers/${b.id}`);
     } catch (e) { say(e.message, true); }
@@ -102,7 +103,7 @@ function Leads() {
           empty={<Empty title="No leads yet.">Website inquiries arrive here automatically. Log Messenger, call and text leads with the button above.</Empty>}
           cols={[
             { key: 'name', label: 'Buyer', w: '20%', render: (l) => <TwoLine main={l.name} sub={l.phone || l.email} /> },
-            { key: 'wants', label: 'Wants', w: '26%', render: (l) => l.wants || '—' },
+            { key: 'wants', label: 'Wants', w: '26%', render: (l) => { const m = l.buyer_id ? [] : leadMatches(l, data.listings); return <>{l.wants || '—'}{m.length > 0 && <span className="match-hint">Matches: {m.map((x) => x.name).join(', ')}</span>}</>; } },
             { key: 'source', label: 'Source', w: '13%', render: (l) => <Badge kind="blue">{l.source}</Badge> },
             { key: 'referrer', label: 'Referred by', w: '13%' },
             { key: 'status', label: 'Status', w: '11%', render: (l) => <Badge kind={l.status === 'New' ? 'rust' : l.status === 'Won' ? 'green' : 'gray'}>{l.status}</Badge> },

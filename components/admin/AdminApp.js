@@ -176,7 +176,7 @@ function Shell({ user, onSignOut }) {
   const value = useMemo(() => {
     const handle = (e) => { if (e.status === 401) onSignOut(); throw e; };
     // The server updates a buyer's "last talked to" on calls, notes, sends and deals; pick that up.
-    const touched = (table, row) => { if (row?.buyer_id && ['tasks', 'buyer_notes', 'sends', 'deals', 'leads'].includes(table)) reload('buyers').catch(() => {}); };
+    const touched = (table, row) => { if (row?.buyer_id && ['tasks', 'buyer_notes', 'sends', 'deals', 'leads'].includes(table)) { reload('buyers').catch(() => {}); if (table === 'deals') reload('leads').catch(() => {}); } };
     const upsertLocal = (table, row) => setData((p) => {
       const list = p[table] || [];
       const i = list.findIndex((x) => x.id === row.id);
@@ -193,7 +193,7 @@ function Shell({ user, onSignOut }) {
   }, [user, data, settings, say, reload, loadAll, hy, syncHy, router, onSignOut]);
 
   const counts = {
-    listings: data.listings.length || '',
+    listings: data.listings.filter((l) => l.status !== 'Sold').length || '', // what's for sale
     buyers: (data.tasks.filter((t) => !t.done).length + data.leads.filter((l) => l.status === 'New').length) || '',
     sellers: data.submissions.filter((s) => s.status === 'New').length || '',
   };

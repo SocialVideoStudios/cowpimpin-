@@ -89,7 +89,10 @@ export const LEAD_FIELDS = [
   { k: 'email', label: 'Email', type: 'email', half: true },
   { k: 'source', label: 'Where they found Clay', type: 'select', options: SOURCES, req: true, half: true },
   { k: 'referrer', label: 'Referred by', req: true, half: true, placeholder: 'Name, or None', hint: 'Needed to pay the $50/head finder’s fee.' },
-  { k: 'wants', label: 'What they want', type: 'textarea', rows: 2 },
+  { k: 'categories', label: 'Kinds of cattle', type: 'chips', options: CATEGORIES, hint: 'So new listings get matched to them.' },
+  { k: 'head', label: 'How many head', type: 'number', half: true },
+  { k: 'town', label: 'Where they are', half: true, placeholder: 'Town, TX' },
+  { k: 'wants', label: 'Anything else', type: 'textarea', rows: 2 },
 ];
 
 export const TASK_FIELDS = [
@@ -117,10 +120,10 @@ export const dealFields = (listings, buyers) => [
   { k: 'priced_by', label: 'Priced by', type: 'select', options: PRICED_BY, blank: false, default: 'Per head', half: true },
   { k: 'price', label: 'Price ($)', type: 'money', half: true },
   { k: 'head', label: 'Head / pairs', type: 'number', half: true },
-  { k: 'pay_weight', label: 'Pay weight per head (lb)', type: 'number', half: true, hint: 'For per-pound or per-cwt deals.' },
-  { k: 'shrink_pct', label: 'Shrink %', type: 'number', half: true },
+  { k: 'pay_weight', label: 'Pay weight per head (lb)', type: 'number', half: true, when: (v) => /pound|cwt/i.test(v.priced_by || '') },
+  { k: 'shrink_pct', label: 'Shrink %', type: 'number', half: true, when: (v) => /pound|cwt/i.test(v.priced_by || '') },
   { k: 'deposit', label: 'Deposit ($)', type: 'money', half: true },
-  { k: 'deposit_due', label: 'Deposit due', type: 'date', half: true },
+  { k: 'deposit_due', label: 'Deposit due', type: 'date', half: true, when: (v) => !v.deposit_paid },
   { k: 'deposit_paid', label: 'Deposit received', type: 'check', half: true },
   { k: 'commission', label: "Clay's commission ($)", type: 'money', half: true },
   { k: 'referrer', label: 'Referred by', half: true, placeholder: 'Name, or None', hint: '$50 a head finder’s fee.' },

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, byId, dealTotal } from '../store';
+import { useAdmin, byId, dealTotal, listingOrder } from '../store';
 import { PageHead, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, ago, shortDate, telHref, money } from '../ui';
 import { StatusPicker, copyListingLink, HY_MANAGE } from '../shared';
 import ListingPanel, { listingSale } from '../listing-panel';
@@ -14,7 +14,7 @@ export default function Listings() {
   const [shootFor, setShootFor] = useState(null);
 
 
-  const L = data.listings;
+  const L = [...data.listings].sort(listingOrder);
   const shootsBy = {};
   for (const s of data.shoots) if (s.listing_id && s.status !== 'Done') shootsBy[s.listing_id] = s;
   const shown = L.filter((l) => {
@@ -34,7 +34,7 @@ export default function Listings() {
         ? <TwoLine main={who ? `Sold to ${who}` : 'Sold (buyer not set)'} sub={t ? money(t) : null} />
         : <TwoLine main={who ? `Deal with ${who}` : 'Deal started'} sub={[sale.stage, t ? money(t) : ''].filter(Boolean).join(' · ')} />;
     }
-    if (l.status === 'Sold') return <Badge kind="rust">Who bought it?</Badge>;
+    if (l.status === 'Sold') return l.hy_history ? <span className="muted small">Sold before the manager</span> : <Badge kind="rust">Who bought it?</Badge>;
     if (l.hold_buyer_id) return <Badge kind="amber">Held for {buyersById.get(l.hold_buyer_id)?.name?.split(' ')[0] || 'a buyer'}</Badge>;
     const sends = data.sends.filter((x) => x.listing_id === l.id);
     if (!sends.length) return <span className="muted small">Not sent yet</span>;
@@ -84,27 +84,7 @@ export default function Listings() {
           ]} />
       </Card>
 
-      <section className="two-col">
-        <Card title="Seller submissions" right={subs.length ? <Badge kind="rust">{subs.length} new</Badge> : null}>
-          <p className="muted small">Sent in from the seller form on the website (/sell).</p>
-          {subs.length ? (
-            <ul className="list flush">
-              {subs.map((s) => (
-                <li key={s.id} className="list-item">
-                  <div className="li-top"><strong>{[s.head ? `${s.head}` : '', s.kind].filter(Boolean).join(' ') || 'Cattle'}{s.weight ? `, ~${s.weight}` : ''}</strong><span className="muted small">{ago(s.created_at)}</span></div>
-                  <span className="muted small">{s.name}{s.location ? ` · ${s.location}` : ''}{s.notes ? ` · ${s.notes}` : ''}</span>
-                  <div className="li-acts">
-                    <Btn small onClick={async () => { await update('submissions', s.id, { status: 'Listed' }); say('Marked listed. Add the group in HerdYard and it shows up here.'); }}>Mark listed</Btn>
-                    <a className="btn btn-ghost btn-sm" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">List in HerdYard ↗</a>
-                    {s.phone && <a className="btn btn-ghost btn-sm" href={telHref(s.phone)}>Call seller</a>}
-                    <button type="button" className="linkbtn muted-link" onClick={async () => { await update('submissions', s.id, { status: 'Passed' }); say('Marked as passed.'); }}>Pass</button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="muted">No new submissions. Share the seller form link from the Sellers page.</p>}
-        </Card>
-
+      <section>
         <Card title="Shoot schedule" right={<button type="button" className="linkbtn" onClick={() => setShootFor({})}>+ Book</button>}>
           <p className="muted small">Anna's photo and video days.</p>
           {shoots.length ? (

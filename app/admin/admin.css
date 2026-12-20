@@ -393,3 +393,8 @@ button.quick:disabled{opacity:.7;cursor:default}
   .lp-row.hold{flex-direction:column;align-items:flex-start;gap:6px}
   .lp-row .lp-l{min-width:0}
 }
+
+/* walkthrough fixes */
+.match-hint{display:block;margin-top:4px;font-size:13px;font-weight:700;color:#2F6B3A}
+@media (max-width:900px){.row>.call-first{order:-1}}
+.load-cta{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#F6F1E8;border-radius:12px;padding:12px 14px;margin-top:8px;font-weight:700}

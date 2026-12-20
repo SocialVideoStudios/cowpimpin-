@@ -74,7 +74,7 @@ export default function BuyerProfile({ id }) {
             <Table minWidth={520} rows={deals} empty={<Empty title="No deals yet." />}
               cols={[
                 { key: 'd', label: 'Date', w: '16%', render: (d) => shortDate(d.closed_on || String(d.created_at).slice(0, 10)) },
-                { key: 'title', label: 'Cattle', w: '38%' },
+                { key: 'title', label: 'Cattle', w: '38%', render: (d) => data.listings.find((l) => l.id === d.listing_id)?.name || d.title },
                 { key: 'head', label: 'Head', w: '12%' },
                 { key: 't', label: 'Deal total', w: '16%', render: (d) => (d.price ? money(dealTotal(d)) : '—') },
                 { key: 's', label: 'Stage', w: '18%', render: (d) => <Badge kind={d.stage === 'Paid' ? 'green' : 'amber'}>{d.stage}</Badge> },

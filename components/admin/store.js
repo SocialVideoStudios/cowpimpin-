@@ -54,6 +54,7 @@ export const referralFee = (d) => (hasReferrer(d.referrer) ? (Number(d.head) || 
 
 // Matching lives in lib/match.js so the server can use it when HerdYard listings sync.
 export { matchLevel, pricePerHead, buyerRank, buyerResting } from '@/lib/match';
+import { matchLevel } from '@/lib/match';
 
 // Finds a buyer already on file with the same phone or email (or exact name).
 const digits = (p) => String(p || '').replace(/\D/g, '').slice(-10);
@@ -83,6 +84,22 @@ export function dealProfit(d, data) {
   if (cost > 0) { const t = dealTotal(d); return t ? t - cost - freight - fee : null; }
   if (Number(d.commission) > 0) return Number(d.commission) - fee;
   return null;
+}
+
+// For sale first, then pending, then sold (newest first).
+const STATUS_ORDER = { Available: 0, Pending: 1, Sold: 2 };
+export function listingOrder(a, b) {
+  const s = (STATUS_ORDER[a.status] ?? 3) - (STATUS_ORDER[b.status] ?? 3);
+  if (s) return s;
+  if (a.status === 'Sold') return String(b.sold_date || '').localeCompare(String(a.sold_date || ''));
+  return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+}
+
+// Listings for sale that fit what a website lead asked for (treated like a buyer's wish list).
+export function leadMatches(lead, listings) {
+  if (!lead || !(lead.categories || lead.wants)) return [];
+  const asBuyer = { status: 'Active', categories: lead.categories || '', looking_for: lead.categories ? '' : lead.wants || '', head_min: lead.head ? Math.round(lead.head * 0.75) : null, head_max: lead.head ? Math.round(lead.head * 1.25) : null };
+  return listings.filter((l) => l.status === 'Available' && matchLevel(l, asBuyer));
 }
 
 export function byId(rows) {

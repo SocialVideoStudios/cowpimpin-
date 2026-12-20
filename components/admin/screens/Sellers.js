@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { useAdmin, byId, monthStart } from '../store';
-import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, money, shortDate, today, copyText } from '../ui';
+import { PageHead, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, money, shortDate, today, copyText, ago, telHref } from '../ui';
+import { HY_MANAGE } from '../shared';
 import { SELLER_FIELDS, purchaseFields } from '../forms';
 
 export default function Sellers() {
@@ -16,6 +17,14 @@ export default function Sellers() {
   const boughtMonth = P.filter((p) => p.bought_on && String(p.bought_on).slice(0, 10) >= ms);
   const nextDue = owed.map((p) => p.due_on).filter(Boolean).sort()[0];
   const listings = byId(data.listings);
+  const subs = data.submissions.filter((x) => x.status === 'New');
+  const sellerFor = (x) => data.sellers.find((p) => (x.phone && String(p.phone || '').replace(/\D/g, '').slice(-10) === String(x.phone).replace(/\D/g, '').slice(-10)) || p.name.trim().toLowerCase() === String(x.name || '').trim().toLowerCase());
+  async function addSeller(x) {
+    let sl = sellerFor(x);
+    if (!sl) sl = await create('sellers', { name: x.name, phone: x.phone, email: x.email, town: x.location, notes: [x.head ? `${x.head} ${x.kind || 'head'}` : x.kind, x.weight ? `~${x.weight}` : '', x.notes].filter(Boolean).join(', ') });
+    await update('submissions', x.id, { status: 'Seller added' });
+    say(`${sl.name} is in your sellers. List the cattle in HerdYard when you're ready.`);
+  }
 
   async function copyLink() {
     const ok = await copyText(`${location.origin}/sell`);
@@ -31,13 +40,34 @@ export default function Sellers() {
           <Btn onClick={() => setPurchaseEdit({})} disabled={!data.sellers.length}>+ Record a purchase</Btn>
         </>} />
 
+      {subs.length > 0 && (
+        <Card title="From the seller form" right={<Badge kind="rust">{subs.length} new</Badge>}>
+          <p className="muted small">People who filled out the seller form on the website. Call them, then add them as a seller or pass.</p>
+          <ul className="list flush">
+            {subs.map((x) => (
+              <li key={x.id} className="list-item">
+                <div className="li-top"><strong>{x.name}</strong><span className="muted small">{ago(x.created_at)}</span></div>
+                <span className="small">{[x.head ? `${x.head} head` : '', x.kind, x.weight ? `about ${x.weight}` : '', x.location].filter(Boolean).join(' · ') || 'Cattle'}</span>
+                {x.notes && <span className="muted small">{x.notes}</span>}
+                <div className="li-acts">
+                  {x.phone && <a className="btn btn-primary btn-sm" href={telHref(x.phone)}>Call {x.name.split(' ')[0]}</a>}
+                  <Btn small kind="ghost" onClick={() => addSeller(x)}>{sellerFor(x) ? 'Already a seller: mark done' : 'Add as seller'}</Btn>
+                  <a className="btn btn-ghost btn-sm" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">List in HerdYard ↗</a>
+                  <button type="button" className="linkbtn muted-link" onClick={async () => { await update('submissions', x.id, { status: 'Passed' }); say('Passed.'); }}>Pass</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <section className="stats3">
         <Stat label="Owed to sellers" value={money(owed.reduce((a, p) => a + (Number(p.cost) || 0), 0))} sub={owed.length ? `${new Set(owed.map((p) => p.seller_id)).size} seller(s)${nextDue ? ` · next due ${shortDate(nextDue)}` : ''}` : 'all paid'} tone={owed.length ? 'rust' : undefined} />
         <Stat label="Paid this month" value={money(paidMonth.reduce((a, p) => a + (Number(p.cost) || 0), 0))} sub={`${paidMonth.length} payment(s)`} />
         <Stat label="Bought this month" value={`${boughtMonth.reduce((a, p) => a + (Number(p.head) || 0), 0)} hd`} sub={`${boughtMonth.length} group(s)`} />
       </section>
 
-      <Card pad={false} title="Seller records" right={<span className="muted small">Click a row to edit</span>}>
+      <Card pad={false} title="Purchases from sellers" right={<span className="muted small">What Clay bought, and whether the seller is paid</span>}>
         <Table minWidth={860} rows={P} onRow={(p) => setPurchaseEdit(p)}
           empty={<Empty title={data.sellers.length ? 'No purchases recorded yet.' : 'No sellers yet.'} action={<Btn onClick={() => (data.sellers.length ? setPurchaseEdit({}) : setSellerEdit({}))}>{data.sellers.length ? '+ Record a purchase' : '+ Add a seller'}</Btn>}>Record what Clay buys so it ties to the sale later.</Empty>}
           cols={[
@@ -52,8 +82,14 @@ export default function Sellers() {
       </Card>
 
       {data.sellers.length > 0 && (
-        <Card title="All sellers">
-          <div className="tagrow">{data.sellers.map((s) => <button key={s.id} type="button" className="tag tag-btn" onClick={() => setSellerEdit(s)}>{s.name}{s.town ? ` · ${s.town}` : ''}</button>)}</div>
+        <Card pad={false} title="All sellers" right={<span className="muted small">Tap a seller to edit</span>}>
+          <Table minWidth={620} rows={[...data.sellers].sort((a, b) => a.name.localeCompare(b.name))} onRow={(x) => setSellerEdit(x)}
+            cols={[
+              { key: 'name', label: 'Seller', w: '30%', render: (x) => <TwoLine main={x.name} sub={x.town} /> },
+              { key: 'phone', label: 'Phone', w: '20%', render: (x) => (x.phone ? <a href={telHref(x.phone)} onClick={(e) => e.stopPropagation()}>{x.phone}</a> : '—') },
+              { key: 'sell_months', label: 'Usually sells', w: '25%', render: (x) => x.sell_months || <span className="muted small">Not set</span> },
+              { key: 'n', label: 'Bought from', w: '25%', render: (x) => { const n = P.filter((p) => p.seller_id === x.id).length; return n ? `${n} time${n > 1 ? 's' : ''}` : <span className="muted small">Not yet</span>; } },
+            ]} />
         </Card>
       )}
 

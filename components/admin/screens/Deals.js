@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAdmin, byId, STAGES, dealTotal, referralFee, dealProfit } from '../store';
 import { PageHead, Tabs, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Field, money, shortDate, today, smsHref, downloadCsv } from '../ui';
 import { HY_MANAGE } from '../shared';
@@ -19,6 +19,7 @@ export default function Deals() {
   const initial = typeof window !== 'undefined' ? new URLSearchParams(location.search).get('tab') : null;
   const [tab, setTab] = useState(initial === 'deliveries' ? 'deliveries' : 'board');
   const [edit, setEdit] = useState(null);
+  const [loadFor, setLoadFor] = useState(null); // a pre-filled load to schedule
   const upcoming = data.loads.filter((l) => l.status !== 'Delivered').length;
   return (
     <>
@@ -27,8 +28,9 @@ export default function Deals() {
         <Btn onClick={() => setEdit({})}>+ Start a deal</Btn>
       </>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'board', label: 'Board' }, { id: 'deliveries', label: 'Deliveries', count: upcoming ? `${upcoming} coming up` : '' }]} />
-      {tab === 'board' ? <Board onOpen={setEdit} /> : <Deliveries />}
-      {edit && <DealEditor deal={edit.id ? edit : null} onClose={() => setEdit(null)} />}
+      {tab === 'board' ? <Board onOpen={setEdit} /> : <Deliveries preset={loadFor} onPresetUsed={() => setLoadFor(null)} />}
+      {edit && <DealEditor deal={edit.id ? edit : null} onClose={() => setEdit(null)}
+        onScheduleLoad={(prefill) => { setEdit(null); setLoadFor(prefill); setTab('deliveries'); }} />}
     </>
   );
 }
@@ -66,7 +68,7 @@ function Board({ onOpen }) {
   );
 }
 
-function DealEditor({ deal, onClose }) {
+function DealEditor({ deal, onClose, onScheduleLoad }) {
   const { data, settings, create, update, remove, say } = useAdmin();
   const [stage, setStage] = useState(deal?.stage || 'Offer');
   const checklist = settings.paperwork_checklist || [];
@@ -115,7 +117,16 @@ function DealEditor({ deal, onClose }) {
           <a className="linkbtn" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">Open HerdYard ↗</a>
         </div>
       )}
-      <FormWatcher fields={fields} initial={deal || { stage: 'Offer', priced_by: 'Per head', referrer: 'None' }} onChange={(v) => { setDraft(v); setStage(v.stage); }}
+      <FormWatcher fields={fields} initial={deal || { stage: 'Offer', priced_by: 'Per head', referrer: 'None' }}
+        adjust={(k, n, p) => {
+          // Picking the buyer fills in who referred them, so the finder's fee isn't missed.
+          if (k === 'buyer_id' && (!p.referrer || p.referrer === 'None' || p.referrer === p._autoRef)) {
+            const b = data.buyers.find((x) => String(x.id) === String(n.buyer_id));
+            const r = b?.referrer && b.referrer !== 'None' ? b.referrer : 'None';
+            return { ...n, referrer: r, _autoRef: r };
+          }
+          return n;
+        }} onChange={(v) => { setDraft(v); setStage(v.stage); }}
         onSubmit={save} onCancel={onClose}
         extra={(
           <fieldset className="papers">
@@ -126,17 +137,25 @@ function DealEditor({ deal, onClose }) {
             <p className="muted small">Clay and Laura set this checklist in Settings. Papers needed vary by state.</p>
           </fieldset>
         )}
-        danger={deal ? <Btn kind="danger" onClick={async () => { if (confirm('Delete this deal? Its loads go too.')) { await remove('deals', deal.id); say('Deal deleted.'); onClose(); } }}>Delete</Btn> : null} />
+        danger={deal ? <Btn kind="danger" onClick={async () => { if (confirm('Delete this deal? Its loads go too.')) { await remove('deals', deal.id); say('Deal deleted.'); onClose(); } }}>Delete</Btn> : null}
+        extra={deal && stage !== 'Offer' ? (
+          data.loads.some((x) => x.deal_id === deal.id)
+            ? <p className="muted small">Load scheduled. See it on the Deliveries tab.</p>
+            : <div className="load-cta"><span>Cattle need to move?</span><Btn small kind="ghost" onClick={() => {
+                const l = data.listings.find((x) => x.id === deal.listing_id); const b = data.buyers.find((x) => x.id === deal.buyer_id);
+                onScheduleLoad({ deal_id: deal.id, route_from: l?.location || 'Wharton, TX', route_to: b?.town || '', head_loaded: deal.head || '', status: 'Scheduled' });
+              }}>Schedule the load</Btn></div>
+        ) : null} />
     </Modal>
   );
 }
 
 // RecordForm that reports its values as they change (for the live totals above).
-function FormWatcher({ fields, initial, onChange, onSubmit, onCancel, extra, danger }) {
+function FormWatcher({ fields, initial, onChange, onSubmit, onCancel, extra, danger, adjust }) {
   const [v, setV] = useState(() => Object.fromEntries(fields.map((f) => [f.k, initial[f.k] ?? (f.type === 'check' ? false : f.default ?? '')])));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const set = (k, val) => setV((p) => { const n = { ...p, [k]: val }; onChange(n); return n; });
+  const set = (k, val) => setV((p) => { let n = { ...p, [k]: val }; if (adjust) n = adjust(k, n, p); onChange(n); return n; });
   async function submit(e) {
     e.preventDefault();
     for (const f of fields) if (f.req && !v[f.k]) { setErr(`${f.label} is required.`); return; }
@@ -145,7 +164,7 @@ function FormWatcher({ fields, initial, onChange, onSubmit, onCancel, extra, dan
   }
   return (
     <form onSubmit={submit} className="form" data-champion-form="off" noValidate>
-      <div className="form-grid">{fields.map((f) => <Field key={f.k} f={f} value={v[f.k]} onChange={(val) => set(f.k, val)} />)}</div>
+      <div className="form-grid">{fields.filter((f) => !f.when || f.when(v)).map((f) => <Field key={f.k} f={f} value={v[f.k]} onChange={(val) => set(f.k, val)} />)}</div>
       {extra}
       {err && <p className="form-err" role="alert">{err}</p>}
       <div className="form-actions">{danger}<span className="spacer" /><Btn kind="ghost" onClick={onCancel}>Cancel</Btn><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save deal'}</button></div>
@@ -153,9 +172,10 @@ function FormWatcher({ fields, initial, onChange, onSubmit, onCancel, extra, dan
   );
 }
 
-function Deliveries() {
+function Deliveries({ preset, onPresetUsed }) {
   const { data, settings, create, update, remove, say, go } = useAdmin();
-  const [edit, setEdit] = useState(null);
+  const [edit, setEdit] = useState(preset || null);
+  useEffect(() => { if (preset) onPresetUsed(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const deals = byId(data.deals);
   const buyers = byId(data.buyers);
   const terms = settings.deal_terms || {};
@@ -186,7 +206,7 @@ function Deliveries() {
       </Card>
       {edit && (
         <Modal title={edit.id ? 'Edit load' : 'Schedule a load'} onClose={() => setEdit(null)} wide>
-          <RecordForm fields={loadFields(data.deals)} initial={edit.id ? edit : { status: 'Scheduled', route_from: 'Wharton, TX' }} onCancel={() => setEdit(null)} submitLabel="Save load"
+          <RecordForm fields={loadFields(data.deals)} initial={edit.id || edit.deal_id ? edit : { status: 'Scheduled', route_from: 'Wharton, TX' }} onCancel={() => setEdit(null)} submitLabel="Save load"
             danger={edit.id ? <Btn kind="danger" onClick={async () => { await remove('loads', edit.id); setEdit(null); }}>Delete</Btn> : null}
             onSubmit={async (v) => { if (edit.id) await update('loads', edit.id, v); else await create('loads', v); say('Load saved.'); setEdit(null); }} />
         </Modal>

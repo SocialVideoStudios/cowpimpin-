@@ -105,6 +105,15 @@ function SaleBox({ l, sale, buyers, onRecord }) {
       </section>
     );
   }
+  if (l.status === 'Sold' && l.hy_history) {
+    return (
+      <section className="lp-row">
+        <span className="lp-l">Sale</span>
+        <span className="muted small grow-1">Sold on HerdYard before the manager was set up.</span>
+        <button type="button" className="linkbtn" onClick={onRecord}>Record who bought it</button>
+      </section>
+    );
+  }
   if (l.status === 'Sold') {
     return (
       <section className="lp-box ask">
@@ -205,12 +214,20 @@ function RecordSale({ l, onClose, onBack }) {
   const per = pricePerHead(l);
   const [v, setV] = useState({
     buyer_id: l.hold_buyer_id ? String(l.hold_buyer_id) : '', head: l.head || '', priced_by: /pair/i.test(l.price_unit || '') ? 'Per pair' : 'Per head',
-    price: per || '', closed_on: today(), paid: true, referrer: '',
+    price: per || '', closed_on: today(), paid: true, deposit: '', commission: '', referrer: '',
   });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const buyers = [...data.buyers].sort((a, b) => a.name.localeCompare(b.name));
-  const set = (k) => (e) => setV((p) => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const set = (k) => (e) => setV((p) => {
+    const n = { ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value };
+    if (k === 'buyer_id') { // whoever sent this buyer gets the finder's fee
+      const b = data.buyers.find((x) => String(x.id) === String(n.buyer_id));
+      if (!p.referrer || p.referrer === p.autoRef) { n.referrer = b?.referrer && b.referrer !== 'None' ? b.referrer : ''; n.autoRef = n.referrer; }
+    }
+    return n;
+  });
+  useEffect(() => { if (v.buyer_id) set('buyer_id')({ target: { value: v.buyer_id, type: 'select' } }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const total = dealTotal({ ...v, price: v.price, head: v.head });
   async function save(e) {
     e.preventDefault();
@@ -223,10 +240,17 @@ function RecordSale({ l, onClose, onBack }) {
       await create('deals', {
         title: `${l.name} to ${b?.name || 'buyer'}`, listing_id: l.id, buyer_id: Number(v.buyer_id), head: v.head, priced_by: v.priced_by, price: v.price,
         stage: v.paid ? 'Paid' : 'Deposit', closed_on: v.paid ? v.closed_on : null, referrer: v.referrer || 'None', papers,
+        deposit: v.paid ? null : (v.deposit || null), deposit_paid: !v.paid && !!v.deposit, commission: v.commission || null,
       });
-      await update('listings', l.id, { status: 'Sold', sold_date: v.closed_on || today(), still_posted: true, hold_buyer_id: null, hold_until: null });
-      if (b?.buyer_type === 'One-time' && v.paid) await update('buyers', b.id, { status: 'Done' });
-      say(l.hy_id && !l.hy_sold ? 'Sale recorded. Mark it sold in HerdYard too.' : 'Sale recorded.');
+      if (v.paid) {
+        await update('listings', l.id, { status: 'Sold', sold_date: v.closed_on || today(), still_posted: true, hold_buyer_id: null, hold_until: null });
+        if (b?.buyer_type === 'One-time') await update('buyers', b.id, { status: 'Done' });
+        say(l.hy_id && !l.hy_sold && !l.hy_history ? 'Sale recorded. Mark it sold in HerdYard too.' : 'Sale recorded.');
+      } else {
+        // Deposit only: the cattle are spoken for, not sold yet.
+        await update('listings', l.id, { status: 'Pending', hold_buyer_id: null, hold_until: null });
+        say('Deposit recorded. The listing is Pending; finish the deal on the Deals page when it ships and pays.');
+      }
       onClose();
     } catch (x) { setErr(x.message); setBusy(false); }
   }
@@ -242,12 +266,14 @@ function RecordSale({ l, onClose, onBack }) {
           <label className="field half"><span className="field-l">Priced</span><select value={v.priced_by} onChange={set('priced_by')}>{PRICED_BY.map((p) => <option key={p}>{p}</option>)}</select></label>
           <label className="field half"><span className="field-l">Sold for ($) *</span><input inputMode="decimal" value={v.price} onChange={set('price')} placeholder="2,450" /></label>
           <label className="field half"><span className="field-l">Date</span><input type="date" value={v.closed_on} onChange={set('closed_on')} /></label>
-          <label className="field half"><span className="field-l">Referred by</span><input value={v.referrer} onChange={set('referrer')} placeholder="Name, or leave blank" /></label>
+          <label className="field half"><span className="field-l">Referred by</span><input value={v.referrer} onChange={set('referrer')} placeholder="Name, or leave blank" /><small>{v.referrer ? `${v.referrer} gets $50 a head when it's paid.` : 'Whoever sent this buyer gets $50 a head.'}</small></label>
+          <label className="field half"><span className="field-l">Clay's commission ($)</span><input inputMode="decimal" value={v.commission} onChange={set('commission')} placeholder="If brokering" /><small>What Clay earns on it. Leave blank if he bought and resold them.</small></label>
           <label className="field half check"><input type="checkbox" checked={v.paid} onChange={set('paid')} /><span>Paid in full<small>Leave off if only a deposit is in.</small></span></label>
+          {!v.paid && <label className="field half"><span className="field-l">Deposit received ($)</span><input inputMode="decimal" value={v.deposit} onChange={set('deposit')} placeholder="5,000" /></label>}
         </div>
         {total > 0 && <p className="sale-total">Sale total: <strong>{money(total)}</strong></p>}
         {err && <p className="form-err" role="alert">{err}</p>}
-        <div className="form-actions"><Btn kind="ghost" onClick={onBack}>Back</Btn><span className="spacer" /><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save the sale'}</button></div>
+        <div className="form-actions"><Btn kind="ghost" onClick={onBack}>Back</Btn><span className="spacer" /><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : v.paid ? 'Save the sale' : 'Save the deposit'}</button></div>
       </form>
     </Modal>
   );
