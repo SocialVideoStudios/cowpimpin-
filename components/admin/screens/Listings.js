@@ -1,13 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { useAdmin, byId, dealTotal, listingOrder } from '../store';
-import { PageHead, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, ago, shortDate, telHref, money } from '../ui';
+import { PageHead, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, ago, shortDate, telHref, money, ask } from '../ui';
 import { StatusPicker, copyListingLink, HY_MANAGE } from '../shared';
 import ListingPanel, { listingSale } from '../listing-panel';
 import { SHOOT_FIELDS } from '../forms';
 
 export default function Listings() {
-  const { data, update, create, say, go, hy, syncHy } = useAdmin();
+  const { data, update, create, remove, say, go, hy, syncHy } = useAdmin();
   const [filter, setFilter] = useState('All');
   const [q, setQ] = useState('');
   const [closed, setClosed] = useState({}); // months the user folded or unfolded
@@ -138,7 +138,8 @@ export default function Listings() {
                     <span className="daybox">{d ? <>{d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}<br />{d.getDate()}</> : 'TBD'}</span>
                     <span className="grow-1"><strong>{l ? l.name : `Photo shoot${s.place ? `: ${s.place}` : ''}`}</strong><span className="muted small block">{[s.who, s.shoot_time, s.place].filter(Boolean).join(' · ') || 'Pick a day'}</span></span>
                     <Badge kind={s.status === 'Booked' ? 'blue' : 'amber'}>{s.status}</Badge>
-                    <button type="button" className="linkbtn" onClick={async () => { await update('shoots', s.id, { status: 'Done' }); say('Shoot marked done. Add the photo count on the listing.'); }}>Done</button>
+                    {s.status !== 'Done' && <button type="button" className="linkbtn" onClick={async () => { await update('shoots', s.id, { status: 'Done' }); say('Shoot marked done. Add the photo count on the listing.'); }}>Done</button>}
+                    <button type="button" className="linkbtn" onClick={() => setShootFor({ shoot: s })}>Edit</button>
                   </li>
                 );
               })}
@@ -151,9 +152,10 @@ export default function Listings() {
         <ListingPanel listing={editor.listing} onClose={() => setEditor(null)} />
       )}
       {shootFor && (
-        <Modal title="Book a shoot" onClose={() => setShootFor(null)}>
-          <RecordForm fields={SHOOT_FIELDS(L)} initial={{ who: 'Anna', status: 'Booked' }} onCancel={() => setShootFor(null)} submitLabel="Book shoot"
-            onSubmit={async (v) => { await create('shoots', v); say('Shoot booked.'); setShootFor(null); }} />
+        <Modal title={shootFor.shoot ? 'Edit the shoot' : 'Book a shoot'} onClose={() => setShootFor(null)}>
+          <RecordForm fields={SHOOT_FIELDS(L)} initial={shootFor.shoot ? { ...shootFor.shoot, shoot_date: shootFor.shoot.shoot_date ? String(shootFor.shoot.shoot_date).slice(0, 10) : '' } : { who: 'Anna', status: 'Booked' }} onCancel={() => setShootFor(null)} submitLabel={shootFor.shoot ? 'Save' : 'Book shoot'}
+            danger={shootFor.shoot ? <Btn kind="danger" onClick={async () => { if (await ask('Delete this shoot?')) { await remove('shoots', shootFor.shoot.id); say('Shoot deleted.'); setShootFor(null); } }}>Delete</Btn> : null}
+            onSubmit={async (v) => { if (shootFor.shoot) { await update('shoots', shootFor.shoot.id, v); say('Shoot saved.'); } else { await create('shoots', v); say('Shoot booked.'); } setShootFor(null); }} />
         </Modal>
       )}
     </>

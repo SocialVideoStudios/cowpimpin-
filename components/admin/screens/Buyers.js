@@ -79,7 +79,9 @@ export default function Buyers() {
       {r.b ? (
         <RemoveLink confirmText={removeText(r.b)} onRemove={async () => { await remove('buyers', r.b.id); say(`${r.b.name} removed.`); }}
           ariaLabel={`Remove ${r.b.name}`} label={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></svg>} />
-      ) : <button type="button" className="linkbtn small" onClick={() => makeBuyer(r)}>Make buyer</button>}
+      ) : <><button type="button" className="linkbtn small" onClick={() => makeBuyer(r)}>Make buyer</button>
+        <RemoveLink confirmText={`Remove ${r.name} from the call list?`} onRemove={async () => { for (const t of r.calls) await remove('tasks', t.id); say(`${r.name} removed.`); }}
+          ariaLabel={`Remove ${r.name}`} label={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" /></svg>} /></>}
     </span>
   );
   const matchLine = (b) => { const n = countMatches(b); return n ? <span className="ok-text">{n} matching listing{n > 1 ? 's' : ''}</span> : null; };

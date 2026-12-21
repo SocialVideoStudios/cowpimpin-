@@ -188,7 +188,7 @@ function ReferralForm({ referral, onClose, onAddReferrer }) {
         <p className="sale-total">Payout: <strong>{money(payout)}</strong> <span className="muted small">({v.head || 0} head × {money(Number(v.rate) || FINDERS_FEE)})</span></p>
         {err && <p className="form-err" role="alert">{err}</p>}
         <div className="form-actions">
-          {referral.id && !referral.deal_id && <Btn kind="danger" onClick={async () => { if ((await ask('Delete this referral?'))) { await remove('referrals', referral.id); say('Deleted.'); onClose(); } }}>Delete</Btn>}
+          {referral.id && <Btn kind="danger" onClick={async () => { if ((await ask('Delete this referral?'))) { await remove('referrals', referral.id); say('Deleted.'); onClose(); } }}>Delete</Btn>}
           <span className="spacer" /><Btn kind="ghost" onClick={onClose}>Cancel</Btn><button className="btn btn-primary" type="submit">{referral.id ? 'Save' : 'Record referral'}</button>
         </div>
       </form>

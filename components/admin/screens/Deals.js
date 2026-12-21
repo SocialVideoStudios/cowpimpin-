@@ -134,7 +134,7 @@ export function DealEditor({ deal, onClose, onScheduleLoad }) {
             <p className="muted small">Clay and Laura set this checklist in Settings. Papers needed vary by state.</p>
           </fieldset>
         )}
-        danger={deal ? <Btn kind="danger" onClick={async () => { if ((await ask('Delete this deal? Its loads go too.'))) { await remove('deals', deal.id); say('Deal deleted.'); onClose(); } }}>Delete</Btn> : null}
+        danger={deal ? <Btn kind="danger" onClick={async () => { const l = deal.listing_id ? listingsById.get(Number(deal.listing_id)) : null; if ((await ask(l ? 'Delete this sale? Its loads go too, and the listing goes back to Available.' : 'Delete this sale? Its loads go too.'))) { await remove('deals', deal.id); if (l && ['Sold', 'Pending'].includes(l.status) && !data.deals.some((x) => x.id !== deal.id && x.listing_id === l.id)) await update('listings', l.id, { status: 'Available', sold_date: null }); say('Sale deleted.'); onClose(); } }}>Delete</Btn> : null}
         extra={deal && stage !== 'Offer' ? (
           data.loads.some((x) => x.deal_id === deal.id)
             ? <p className="muted small">Load scheduled. See it on the Deliveries tab.</p>
@@ -196,7 +196,7 @@ export function Deliveries({ preset, onPresetUsed }) {
       {edit && (
         <Modal title={edit.id ? 'Edit load' : 'Schedule a load'} onClose={() => setEdit(null)} wide>
           <RecordForm fields={loadFields(data.deals)} initial={edit.id || edit.deal_id ? edit : { status: 'Scheduled', route_from: 'Wharton, TX' }} onCancel={() => setEdit(null)} submitLabel="Save load"
-            danger={edit.id ? <Btn kind="danger" onClick={async () => { await remove('loads', edit.id); setEdit(null); }}>Delete</Btn> : null}
+            danger={edit.id ? <Btn kind="danger" onClick={async () => { if (await ask('Delete this load?')) { await remove('loads', edit.id); say('Load deleted.'); setEdit(null); } }}>Delete</Btn> : null}
             onSubmit={async (v) => { if (edit.id) await update('loads', edit.id, v); else await create('loads', v); say('Load saved.'); setEdit(null); }} />
         </Modal>
       )}

@@ -179,7 +179,7 @@ function Sales() {
       {edit && (
         <Modal title={edit.id ? 'Edit spend' : 'Log marketing spend'} onClose={() => setEdit(null)}>
           <RecordForm fields={spendFields(data.listings, data.spend)} initial={edit.id ? { ...edit, listing_id: edit.listing_id ? String(edit.listing_id) : '' } : { spent_on: today() }} onCancel={() => setEdit(null)} submitLabel="Save"
-            danger={edit.id ? <Btn kind="danger" onClick={async () => { await remove('spend', edit.id); setEdit(null); }}>Delete</Btn> : null}
+            danger={edit.id ? <Btn kind="danger" onClick={async () => { if (await ask('Delete this expense?')) { await remove('spend', edit.id); setEdit(null); } }}>Delete</Btn> : null}
             onSubmit={async (v) => { const row = { ...v, platform: v.vendor, listing_id: v.listing_id ? Number(v.listing_id) : null }; if (edit.id) await update('spend', edit.id, row); else await create('spend', row); say('Saved.'); setEdit(null); }} />
         </Modal>
       )}

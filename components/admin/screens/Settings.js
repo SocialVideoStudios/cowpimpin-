@@ -219,6 +219,32 @@ function Me({ user, onSignOut }) {
         <p><strong>{user.name}</strong><br /><span className="muted">{user.email}</span></p>
         <Btn kind="ghost" onClick={onSignOut}>Sign out</Btn>
       </Card>
+      {user.role === 'owner' && <StartFresh />}
     </div>
+  );
+}
+
+// Owner only: erase every record and start clean. Logins and settings stay.
+function StartFresh() {
+  const { say } = useAdmin();
+  const [open, setOpen] = useState(false);
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function go() {
+    setBusy(true);
+    try { await api('/api/reset', { method: 'POST', body: { confirm: word } }); location.assign('/admin'); }
+    catch (e) { setBusy(false); say(e.message, true); }
+  }
+  return (
+    <Card className="grow" title="Start fresh">
+      <p className="muted">Erase every buyer, seller, lead, listing, sale, payment and cost. Team logins and settings stay. Listings come back from HerdYard on their own.</p>
+      {!open ? <Btn kind="danger" onClick={() => setOpen(true)}>Erase everything…</Btn> : (
+        <div className="form">
+          <label className="field"><span className="field-l">This can’t be undone. Type ERASE to confirm.</span><input value={word} onChange={(e) => setWord(e.target.value)} autoFocus autoComplete="off" /></label>
+          <div className="form-actions"><Btn kind="ghost" onClick={() => { setOpen(false); setWord(''); }}>Cancel</Btn><span className="spacer" />
+            <Btn kind="danger" disabled={busy || word.trim().toUpperCase() !== 'ERASE'} onClick={go}>{busy ? 'Erasing…' : 'Erase everything'}</Btn></div>
+        </div>
+      )}
+    </Card>
   );
 }
