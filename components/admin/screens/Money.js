@@ -19,11 +19,11 @@ export default function Money() {
   const toPay = data.referrals.filter((r) => r.status === 'To pay').length;
   return (
     <>
-      <PageHead title="Money" sub="Sales, what sellers were paid, marketing by listing, regular costs, and what Clay kept." />
+      <PageHead title="Money" sub="Sales, costs, and what Clay kept." />
       {toPay > 0 && (
         <div className="alert">
-          <span><strong>{toPay} finder's fee{toPay === 1 ? '' : 's'} to pay.</strong> Referrals and payouts have their own page now.</span>
-          <button type="button" className="linkbtn" onClick={() => go('/admin/referrals')}>Open Referrals</button>
+          <span><strong>{toPay} finder's fee{toPay === 1 ? '' : 's'} to pay.</strong></span>
+          <button type="button" className="linkbtn" onClick={() => go('/admin/referrals')}>Pay them</button>
         </div>
       )}
       <Sales />
@@ -109,7 +109,7 @@ function Sales() {
         <Stat label="Costs" value={money(spend + regular)} sub={`Marketing ${money(spend)} · Regular ${money(regular)}`} />
         <Stat label="Clay kept" value={money(kept)} sub={unknown ? `${unknown} sale${unknown === 1 ? '' : 's'} missing Clay's commission` : "after finder's fees, marketing and regular costs"} tone="rust" />
       </section>
-      <Card pad={false} title="Sales" right={<><span className="muted small">Tap a sale to open the deal</span><Btn small kind="ghost" disabled={!data.deals.length} onClick={() => exportDeals(data)}>Export</Btn></>}>
+      <Card pad={false} title="Sales" right={<><span className="muted small">Tap a sale to open the deal</span><Btn className="hide-sm" small kind="ghost" disabled={!data.deals.length} onClick={() => exportDeals(data)}>Export</Btn></>}>
         <Table minWidth={760} rows={salesRows} onRow={(d) => setDealOpen(d)}
           empty={<Empty title="No sales in this period.">Record a sale from a listing ("Record the sale") or move a deal to Paid.</Empty>}
           cols={[

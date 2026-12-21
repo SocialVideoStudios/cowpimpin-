@@ -293,12 +293,28 @@ function Shell({ user, onSignOut }) {
         <main className="main">
           {demo.on && (
             <div className="demo-banner" role="status">
-              <strong>Example data is on.</strong> The listings, buyers, sellers, referrers and deals marked as examples are made up, to show how the manager is used. Clay's real records are still here too.
+              <strong>Example data is on.</strong><span className="demo-more"> Made-up records to show how the manager works. Real records are still here.</span>
               {['owner', 'admin'].includes(user.role) && <button type="button" className="linkbtn" disabled={demo.busy} onClick={toggleDemo}>Turn it off</button>}
             </div>
           )}
           {screen}
         </main>
+        {/* Phones: app-style tabs at the bottom. "More" opens the full menu. */}
+        <nav className="tabbar" aria-label="Main">
+          {[['dashboard', 'Home', '/admin'], ['pipeline', 'Pipeline'], ['buyers', 'Buyers'], ['money', 'Money']].map(([id, label, href]) => {
+            const on = (section === 'leads' ? 'pipeline' : section) === id && !menu;
+            return (
+              <Link key={id} href={href || `/admin/${id}`} className={`tb${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => setMenu(false)}>
+                <span className="tb-ic"><Icon d={ICON[id]} />{badge[id] ? <span className="tb-dot" aria-label={String(badge[id])} /> : null}</span>
+                <span>{label}</span>
+              </Link>
+            );
+          })}
+          <button type="button" className={`tb${menu || !['dashboard', 'pipeline', 'buyers', 'money', 'leads'].includes(section) ? ' on' : ''}`} aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+            <span className="tb-ic"><Icon d="M4 6h16M4 12h16M4 18h16" /></span>
+            <span>More</span>
+          </button>
+        </nav>
       </div>
       <Toast msg={toast} />
       <AskHost />

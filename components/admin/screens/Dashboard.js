@@ -71,13 +71,13 @@ export default function Dashboard() {
       )}
       {hyUnsold.length > 0 && (
         <div className="alert" role="alert">
-          <span><strong>Still for sale on HerdYard:</strong> {hyUnsold.map((l) => l.name).join(', ')}. The deal has shipped or been paid. Mark {hyUnsold.length > 1 ? 'them' : 'it'} sold in HerdYard.</span>
+          <span><strong>Mark sold in HerdYard:</strong> {hyUnsold.map((l) => l.name).join(', ')}<span className="hide-sm">. The deal has shipped or been paid.</span></span>
           <a className="linkbtn" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">Open HerdYard ↗</a>
         </div>
       )}
       {stillPosted.length > 0 && (
         <div className="alert" role="alert">
-          <span><strong>{stillPosted.length} sold group{stillPosted.length > 1 ? 's' : ''} still posted</strong> on social: {stillPosted.slice(0, 2).map((l) => l.name).join(', ')}{stillPosted.length > 2 ? ` and ${stillPosted.length - 2} more` : ''}. Pull the posts, then mark them done.</span>
+          <span><strong>{stillPosted.length} sold group{stillPosted.length > 1 ? 's' : ''} still posted on social.</strong><span className="hide-sm"> {stillPosted.slice(0, 2).map((l) => l.name).join(', ')}{stillPosted.length > 2 ? ` and ${stillPosted.length - 2} more` : ''}. Pull the posts, then mark them done.</span></span>
           <button type="button" className="linkbtn" onClick={markPulled}>Mark pulled</button>
         </div>
       )}

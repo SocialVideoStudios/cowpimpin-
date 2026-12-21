@@ -48,9 +48,9 @@ export default function Referrals() {
 
   return (
     <>
-      <PageHead title="Referrals" sub={`People who send Clay buyers or sellers. They get $${FINDERS_FEE} a head once the sale is paid. Tap a row to edit it.`}
+      <PageHead title="Referrals" sub={`People who send Clay business. $${FINDERS_FEE} a head once the sale is paid.`}
         actions={<>
-          <Btn kind="ghost" disabled={!R.length} onClick={exportAll}>Export</Btn>
+          <Btn className="hide-sm" kind="ghost" disabled={!R.length} onClick={exportAll}>Export</Btn>
           <Btn kind="ghost" onClick={() => setRefEdit({})}>+ Add a referrer</Btn>
           <Btn onClick={() => setRecEdit({})}>+ Record a referral</Btn>
         </>} />

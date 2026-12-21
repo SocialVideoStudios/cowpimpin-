@@ -44,9 +44,9 @@ export default function BuyerLeads({ q = '' }) {
   return (
     <>
       <div className="bar-row">
-        <span className="muted small">Buyer inquiries: website forms, calls, and buyers someone sent Clay's way. Drag a card along, or use its buttons.</span>
+        <span className="muted small hide-sm">Buy forms, calls, and buyers someone sent Clay's way.</span>
         <span className="bar-end">
-          <Btn small kind="ghost" disabled={!ofKind.length} onClick={() => exportLeads(ofKind)}>Export</Btn>
+          <Btn className="hide-sm" small kind="ghost" disabled={!ofKind.length} onClick={() => exportLeads(ofKind)}>Export</Btn>
           <Btn small onClick={() => setEdit({})}>+ Add a buyer lead</Btn>
         </span>
       </div>

@@ -12,7 +12,7 @@ export default function Settings({ onSignOut }) {
   const [tab, setTab] = useState(['morning', 'terms', 'team', 'me'].includes(initial) ? initial : 'morning');
   return (
     <>
-      <PageHead title="Settings" sub="Clay's morning text, the standard deal terms and team logins." />
+      <PageHead title="Settings" sub="Morning text, deal terms, and logins." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'morning', label: 'Morning text' }, { id: 'terms', label: 'Deal terms' }, { id: 'team', label: 'Team & logins' }, { id: 'me', label: 'My account' }]} />
       {user.role === 'staff' && tab !== 'me' && <p className="note">You can see these, but only Clay or an admin can change them.</p>}
       {tab === 'morning' && <Morning />}

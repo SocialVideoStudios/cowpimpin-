@@ -134,15 +134,15 @@ export default function Pipeline({ initialTab }) {
 
   return (
     <>
-      <PageHead title="Pipeline" sub={tab === 'buyers' ? 'New buyer inquiries, from first call to buyer. Drag a card along, or tap its buttons.' : tab === 'trucking' ? 'Loads going out: pickup, trucker, route. Text the trucker the details in one tap.' : "Every group of cattle, from the seller's first call to everyone paid. Drag a card along, or tap Next."}
+      <PageHead title="Pipeline" sub={tab === 'buyers' ? 'New buyer inquiries, from first call to buyer.' : tab === 'trucking' ? 'Loads going out.' : 'Each group of cattle, from first call to everyone paid.'}
         actions={<>
           {tab !== 'trucking' && <input type="search" className="search sm" placeholder="Search…" aria-label="Search the pipeline" value={q} onChange={(e) => setQ(e.target.value)} />}
           {tab === 'cattle' && <Btn onClick={() => setAdding(true)}>+ Add a seller lead</Btn>}
         </>} />
       <Tabs value={tab} onChange={pickTab} tabs={[
-        { id: 'cattle', label: 'Cattle', count: data.leads.filter((l) => l.kind === 'Seller' && l.status === 'New').length ? `${data.leads.filter((l) => l.kind === 'Seller' && l.status === 'New').length} new` : '' },
-        { id: 'buyers', label: 'Buyers', count: data.leads.filter((l) => (l.kind || 'Buyer') === 'Buyer' && l.status === 'New').length ? `${data.leads.filter((l) => (l.kind || 'Buyer') === 'Buyer' && l.status === 'New').length} new` : '' },
-        { id: 'trucking', label: 'Trucking', count: data.loads.filter((x) => x.status !== 'Delivered').length ? `${data.loads.filter((x) => x.status !== 'Delivered').length} coming up` : '' },
+        { id: 'cattle', label: 'Cattle', count: data.leads.filter((l) => l.kind === 'Seller' && l.status === 'New').length || '' },
+        { id: 'buyers', label: 'Buyers', count: data.leads.filter((l) => (l.kind || 'Buyer') === 'Buyer' && l.status === 'New').length || '' },
+        { id: 'trucking', label: 'Trucking', count: data.loads.filter((x) => x.status !== 'Delivered').length || '' },
       ]} />
       {tab === 'buyers' ? <BuyerLeads q={q} /> : tab === 'trucking' ? <Deliveries preset={loadPreset} onPresetUsed={() => setLoadPreset(null)} /> : <>
 

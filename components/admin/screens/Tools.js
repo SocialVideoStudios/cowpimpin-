@@ -9,7 +9,7 @@ export default function Tools() {
   const [tab, setTab] = useState(['post', 'market'].includes(initial) ? initial : 'post');
   return (
     <>
-      <PageHead title="Tools" sub="Shortcuts for the weekly jobs: social posts and market prices." />
+      <PageHead title="Tools" sub="Social posts and market prices." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'post', label: 'Post builder' }, { id: 'market', label: 'Market prices' }]} />
       {tab === 'post' && <PostBuilder />}
       {tab === 'market' && <Market />}

@@ -87,9 +87,9 @@ export default function Buyers() {
 
   return (
     <>
-      <PageHead title="Buyers" sub="Everyone who buys from Clay: what they want, and who needs a call."
+      <PageHead title="Buyers" sub="Who buys, what they want, and who to call."
         actions={<>
-          <Btn kind="ghost" disabled={!data.buyers.length} onClick={() => exportBuyers(data.buyers)}>Export</Btn>
+          <Btn className="hide-sm" kind="ghost" disabled={!data.buyers.length} onClick={() => exportBuyers(data.buyers)}>Export</Btn>
           <Btn onClick={() => setAddingBuyer(true)}>+ Add a buyer</Btn>
         </>} />
 
@@ -175,6 +175,7 @@ function JustListed({ onSend }) {
   const fresh = data.listings.filter((l) => l.status === 'Available').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   if (!fresh) return null;
   const matches = data.buyers.map((b) => ({ b, level: matchLevel(fresh, b) })).filter((m) => m.level).sort((a, b) => ((b.level === 'Strong') - (a.level === 'Strong')) || (buyerRank(b.b) - buyerRank(a.b)));
+  if (!matches.length) return null; // nothing to act on
   const onList = new Set(data.tasks.filter((t) => !t.done && t.listing_id === fresh.id).map((t) => t.buyer_id));
   async function addToCalls(b) {
     try {

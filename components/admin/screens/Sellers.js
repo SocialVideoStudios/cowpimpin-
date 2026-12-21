@@ -86,14 +86,14 @@ export default function Sellers() {
 
   return (
     <>
-      <PageHead title="Sellers" sub="Clay's seller clients: their cattle, what sold, and what they're owed."
+      <PageHead title="Sellers" sub="Seller clients and what they're owed."
         actions={<>
-          <Btn kind="ghost" onClick={copyLink}>Copy seller form link</Btn>
+          <Btn kind="ghost" onClick={copyLink}>Copy form link</Btn>
           <Btn onClick={() => setSellerEdit({})}>+ Add a seller</Btn>
         </>} />
 
       {newSellerLeads > 0 && (
-        <p className="note">{newSellerLeads} new seller lead{newSellerLeads > 1 ? 's' : ''} from the website. <a href="/admin/pipeline">They're on the Pipeline</a>, in the first column.</p>
+        <p className="note"><a href="/admin/pipeline">{newSellerLeads} new seller lead{newSellerLeads > 1 ? 's' : ''} on the Pipeline</a></p>
       )}
 
       <section className="stats3">

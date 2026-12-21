@@ -72,12 +72,12 @@ export default function Listings() {
 
   return (
     <>
-      <PageHead title="Listings" sub="Clay's HerdYard listings, with everything the team tracks on them. Add or change a listing in HerdYard and it updates here."
+      <PageHead title="Listings" sub="Clay's HerdYard listings. Add or change them in HerdYard."
         actions={<>
           <a className="btn btn-ghost" href={HY_MANAGE} target="_blank" rel="noopener noreferrer">Open HerdYard ↗</a>
           <Btn onClick={() => syncHy(true)} disabled={hy.busy}>{hy.busy ? 'Syncing…' : '↻ Sync now'}</Btn>
         </>} />
-      <p className="sync-line">{hy.error ? `Couldn't reach HerdYard: ${hy.error}` : hy.last ? `Last synced with HerdYard ${ago(hy.last)}${typeof hy.total === 'number' ? ` · ${hy.total} listing${hy.total === 1 ? '' : 's'} in the store` : ''}.` : hy.busy ? 'Syncing with HerdYard…' : ''}</p>
+      <p className={`sync-line${hy.error ? " err" : ""}`}>{hy.error ? `Couldn't reach HerdYard: ${hy.error}` : hy.last ? `Last synced with HerdYard ${ago(hy.last)}${typeof hy.total === 'number' ? ` · ${hy.total} listing${hy.total === 1 ? '' : 's'} in the store` : ''}.` : hy.busy ? 'Syncing with HerdYard…' : ''}</p>
 
       <div className="list-bar">
         <input type="search" className="search sm" placeholder="Search…" aria-label="Search listings" value={q} onChange={(e) => setQ(e.target.value)} />

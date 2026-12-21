@@ -54,8 +54,8 @@ export function Badge({ kind = 'gray', children }) {
 }
 export const STATUS_KIND = { Available: 'green', Pending: 'amber', Sold: 'gray' };
 
-export function Btn({ kind = 'primary', small, children, ...rest }) {
-  return <button type="button" className={`btn btn-${kind}${small ? ' btn-sm' : ''}`} {...rest}>{children}</button>;
+export function Btn({ kind = 'primary', small, children, className = '', ...rest }) {
+  return <button type="button" className={`btn btn-${kind}${small ? ' btn-sm' : ''}${className ? ` ${className}` : ''}`} {...rest}>{children}</button>;
 }
 export function LinkBtn({ kind = 'primary', small, children, ...rest }) {
   return <a className={`btn btn-${kind}${small ? ' btn-sm' : ''}`} {...rest}>{children}</a>;
@@ -71,7 +71,7 @@ export function PageHead({ title, sub, actions, back = true }) {
   return (
     <header className="page-head">
       <div>
-        {back && <button type="button" className="crumb back-btn" onClick={goBack}>← Back</button>}
+        {back && <button type="button" className="crumb back-btn" onClick={goBack} aria-label="Back"><span aria-hidden="true">←</span><span className="back-word"> Back</span></button>}
         <h1>{title}</h1>
         {sub && <p className="muted">{sub}</p>}
       </div>
