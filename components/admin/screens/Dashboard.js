@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, monthStart, byId, listingOrder, leadMatches } from '../store';
+import { useAdmin, monthStart, byId, listingOrder, leadMatches, isSale, saleDate } from '../store';
 import { needsHySold } from './Deals';
 import ListingPanel, { listingSale } from '../listing-panel';
 import AddBuyer from '../add-buyer';
@@ -16,7 +16,10 @@ export default function Dashboard() {
 
   const L = [...data.listings].sort(listingOrder);
   const ms = monthStart();
-  const sold = L.filter((l) => l.status === 'Sold' && !l.hy_history && l.sold_date && String(l.sold_date).slice(0, 10) >= ms);
+  // Sales this month: every recorded sale, plus listings marked sold with no sale recorded yet.
+  const dealsMonth = data.deals.filter((d) => isSale(d) && saleDate(d) >= ms);
+  const soldNoDeal = L.filter((l) => l.status === 'Sold' && !l.hy_history && !listingSale(l, data) && String(l.sold_date || '').slice(0, 10) >= ms);
+  const sold = [...dealsMonth.map((d) => ({ head: d.head ?? data.listings.find((x) => x.id === d.listing_id)?.head })), ...soldNoDeal];
   const stillPosted = L.filter((l) => l.status === 'Sold' && l.still_posted);
   const byListing = byId(L);
   const noSale = L.filter((l) => l.status === 'Sold' && !l.hy_history && !listingSale(l, data) && String(l.sold_date || '') >= monthStart());

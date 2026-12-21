@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { useAdmin, byId, dealTotal, referralFee, hasReferrer, FINDERS_FEE, dealProfit, costInPeriod, monthlyRate, SOURCES } from '../store';
+import { useAdmin, byId, dealTotal, referralFee, hasReferrer, FINDERS_FEE, dealProfit, costInPeriod, monthlyRate, SOURCES, isSale, saleDate } from '../store';
 import { listingSale } from '../listing-panel';
 import { DealModal, exportDeals } from './Deals';
 import { PageHead, Tabs, Stat, Card, Table, TwoLine, Badge, Btn, Empty, Modal, RecordForm, Chips, money, shortDate, today, telHref, ask, dateRange } from '../ui';
@@ -40,7 +40,10 @@ function Sales() {
   const [dealOpen, setDealOpen] = useState(null);
   const from = since(period);
   const buyers = byId(data.buyers);
-  const closed = data.deals.filter((d) => d.stage === 'Paid' && day(d.closed_on || d.updated_at) >= from);
+  const soldAll = data.deals.filter((d) => isSale(d) && saleDate(d) >= from);
+  const closed = soldAll.filter((d) => d.stage === 'Paid');
+  const waiting = soldAll.filter((d) => d.stage !== 'Paid');
+  const waitingAmt = waiting.reduce((a, d) => a + dealTotal(d), 0);
   const sales = closed.reduce((a, d) => a + dealTotal(d), 0);
   const commission = closed.reduce((a, d) => a + (Number(d.commission) || 0), 0);
   const purchases = data.purchases.filter((p) => p.seller_paid && day(p.paid_on || p.bought_on) >= from).reduce((a, p) => a + (Number(p.cost) || 0), 0);
@@ -77,7 +80,7 @@ function Sales() {
   const general = spendRows.filter((x) => !x.listing_id).reduce((a, x) => a + (Number(x.amount) || 0), 0);
   const kept = made - general - regular;
   const listings = byId(data.listings);
-  const salesRows = [...closed].sort((a, b) => String(b.closed_on || '').localeCompare(String(a.closed_on || '')));
+  const salesRows = [...soldAll].sort((a, b) => saleDate(b).localeCompare(saleDate(a)));
 
   const byPlatform = {};
   for (const d of closed) {
@@ -104,7 +107,7 @@ function Sales() {
     <>
       <div className="bar-row"><Chips options={[{ id: 'month', label: 'This month' }, { id: 'year', label: 'This year' }, { id: 'all', label: 'All time' }]} value={period} onChange={setPeriod} /><Btn onClick={() => setEdit({})}>+ Log marketing spend</Btn></div>
       <section className="stats4">
-        <Stat label="Sales in" value={money(sales)} sub={`${closed.length} closed deal${closed.length === 1 ? '' : 's'}`} tone="green" />
+        <Stat label="Sales in" value={money(sales)} sub={`${closed.length} paid${waiting.length ? ` · ${money(waitingAmt)} waiting` : ''}`} tone="green" />
         <Stat label="Paid to sellers" value={money(purchases)} sub="sale minus commission" />
         <Stat label="Costs" value={money(spend + regular)} sub={`Marketing ${money(spend)} · Regular ${money(regular)}`} />
         <Stat label="Clay kept" value={money(kept)} sub={unknown ? `${unknown} sale${unknown === 1 ? '' : 's'} missing Clay's commission` : "after finder's fees, marketing and regular costs"} tone="rust" />
@@ -113,13 +116,13 @@ function Sales() {
         <Table minWidth={760} rows={salesRows} onRow={(d) => setDealOpen(d)}
           empty={<Empty title="No sales in this period.">Record a sale from a listing ("Record the sale") or move a deal to Paid.</Empty>}
           cols={[
-            { key: 'd', label: 'Date', w: '11%', render: (d) => shortDate(d.closed_on || String(d.updated_at).slice(0, 10)) },
+            { key: 'd', label: 'Date', w: '11%', render: (d) => shortDate(saleDate(d)) },
             { key: 'what', label: 'Cattle', w: '27%', render: (d) => <TwoLine main={listings.get(d.listing_id)?.name || d.title} sub={listings.get(d.listing_id)?.lot ? `Lot ${listings.get(d.listing_id).lot}` : null} /> },
             { key: 'who', label: 'Sold to', w: '18%', render: (d) => buyers.get(d.buyer_id)?.name || '—' },
             { key: 'head', label: 'Head', w: '8%' },
             { key: 'per', label: 'Per head', w: '11%', render: (d) => (d.head && dealTotal(d) ? money(dealTotal(d) / d.head) : '—') },
-            { key: 'total', label: 'Total', w: '12%', render: (d) => money(dealTotal(d)) },
-            { key: 'made', label: 'Clay made', w: '13%', render: (d) => { const p = dealProfit(d, data); return p === null ? <span className="muted small">—</span> : <strong>{money(p)}</strong>; } },
+            { key: 'total', label: 'Total', w: '12%', render: (d) => <TwoLine main={money(dealTotal(d))} sub={d.stage === 'Paid' ? null : 'Not paid yet'} /> },
+            { key: 'made', label: 'Clay made', w: '13%', render: (d) => { if (d.stage !== 'Paid') return <span className="muted small">when paid</span>; const p = dealProfit(d, data); return p === null ? <span className="muted small">—</span> : <strong>{money(p)}</strong>; } },
           ]} />
       </Card>
       <Card pad={false} title="Which platforms work" right={<span className="muted small">Leads, sales and marketing, by where people found Clay</span>}>

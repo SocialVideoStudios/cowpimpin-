@@ -259,7 +259,7 @@ function RecordSale({ l, onClose, onBack }) {
       const papers = (settings.paperwork_checklist || []).map((name) => ({ name, done: false }));
       await create('deals', {
         title: `${l.name} to ${b?.name || 'buyer'}`, listing_id: l.id, buyer_id: Number(v.buyer_id), head: v.head, priced_by: v.priced_by, price: v.price,
-        stage: v.paid ? 'Paid' : 'Deposit', closed_on: v.paid ? v.closed_on : null, referrer: v.referrer || 'None', papers,
+        stage: v.paid ? 'Paid' : 'Deposit', closed_on: v.closed_on || today(), referrer: v.referrer || 'None', papers,
         deposit: v.paid ? null : (v.deposit || null), deposit_paid: !v.paid && !!v.deposit, commission: v.commission || null,
       });
       if (v.paid) {

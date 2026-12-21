@@ -37,6 +37,10 @@ export const STAGES = ['Offer', 'Deposit', 'Paperwork', 'Shipped', 'Paid'];
 export const PRICED_BY = ['Per head', 'Per pair', 'Per pound', 'Per cwt', 'Per group'];
 export const FINDERS_FEE = 50;
 
+// One rule for "a sale" everywhere: any deal past the offer stage, dated by its sale date.
+export function isSale(d) { return Boolean(d) && d.stage !== 'Offer'; }
+export function saleDate(d) { return String(d?.closed_on || d?.created_at || '').slice(0, 10); }
+
 export function dealTotal(d) {
   const price = Number(d.price) || 0;
   const head = Number(d.head) || 0;

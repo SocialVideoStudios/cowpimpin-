@@ -113,8 +113,9 @@ export default function Pipeline({ initialTab }) {
       if (step === 'contacted' && info.lead?.status === 'New') await update('leads', info.lead.id, { status: 'Called' });
       if (step === 'committed' && info.sale?.stage === 'Offer') await update('deals', info.sale.id, { stage: 'Deposit' });
       if (step === 'buyer_paid' && info.sale && info.sale.stage !== 'Paid') {
-        await update('deals', info.sale.id, { stage: 'Paid', closed_on: info.sale.closed_on ? String(info.sale.closed_on).slice(0, 10) : today() });
-        if (info.listing && info.listing.status !== 'Sold') await update('listings', info.listing.id, { status: 'Sold' });
+        const on = info.sale.closed_on ? String(info.sale.closed_on).slice(0, 10) : today();
+        await update('deals', info.sale.id, { stage: 'Paid', closed_on: on });
+        if (info.listing && info.listing.status !== 'Sold') await update('listings', info.listing.id, { status: 'Sold', sold_date: on, still_posted: true });
       }
       if (step === 'delivered') for (const x of info.loads.filter((y) => y.status !== 'Delivered')) await update('loads', x.id, { status: 'Delivered' });
       let extra = '';

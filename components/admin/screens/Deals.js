@@ -74,13 +74,13 @@ export function DealEditor({ deal, onClose, onScheduleLoad }) {
   const listingsById = byId(data.listings);
   async function save(v) {
     const body = { ...v, papers };
-    if (body.stage === 'Paid' && !body.closed_on) body.closed_on = today();
+    if (!body.closed_on && body.stage !== 'Offer') body.closed_on = today();
     if (deal) await update('deals', deal.id, body); else await create('deals', body);
     // Keep the listing in step with the deal.
     const l = body.listing_id ? listingsById.get(Number(body.listing_id)) : null;
     let msg = 'Deal saved.';
     if (l && ['Shipped', 'Paid'].includes(body.stage) && l.status !== 'Sold') {
-      await update('listings', l.id, { status: 'Sold', sold_date: today(), still_posted: true });
+      await update('listings', l.id, { status: 'Sold', sold_date: body.closed_on || today(), still_posted: true });
       msg = l.hy_id && !l.hy_sold ? 'Deal saved. Now mark the listing sold in HerdYard.' : 'Deal saved. Listing marked sold.';
     } else if (l && l.status === 'Available') {
       await update('listings', l.id, { status: 'Pending' });
