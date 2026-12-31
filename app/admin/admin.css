@@ -786,3 +786,15 @@ button.quick:disabled{opacity:.7;cursor:default}
 @media (max-width:1100px){.st-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.st-devices{grid-template-columns:repeat(3,minmax(0,1fr))}.st-heat-body{grid-template-columns:1fr}}
 @media (max-width:900px){.st-geo,.st-two{grid-template-columns:1fr}.st-two{gap:0}}
 @media (max-width:600px){.st-kpis{gap:8px}.st-devices{grid-template-columns:1fr 1fr}.st-split{grid-template-columns:1fr}.st-week-grid{grid-template-columns:28px repeat(24,minmax(0,1fr));gap:1px}.st-hr{font-size:8px}.st-busy{margin-left:0;flex-basis:100%}}
+
+/* Phone calls */
+.cl-cols{display:flex;align-items:flex-end;gap:2px;height:170px}
+.cl-col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}
+.cl-n{font:600 11px var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
+.cl-seg{display:block;width:100%;max-width:28px;border-radius:3px;background:rgba(180,83,42,.9)}
+.cl-seg.miss{background:#CFC4B6}
+.cl-ticks{display:flex;gap:2px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font:500 11px var(--body);color:var(--muted)}
+.cl-ticks span{flex:1 1 0;min-width:0;white-space:nowrap;overflow:visible}
+.cl-sw{display:inline-block;width:10px;height:10px;border-radius:2px;background:rgba(180,83,42,.9);margin:0 4px 0 8px}
+.cl-sw.miss{background:#CFC4B6}
+.file-btn.is-busy{opacity:.6;pointer-events:none}
