@@ -811,3 +811,7 @@ button.quick:disabled{opacity:.7;cursor:default}
 .lv-feed li.is-clay{background:rgba(180,83,42,.06)}
 .lv-badge{font:800 10px var(--head);text-transform:uppercase;background:var(--rust);color:#fff;border-radius:4px;padding:1px 5px;margin-left:6px}
 @media (max-width:900px){.lv-grid{grid-template-columns:1fr}}
+.inv-link{background:var(--paper,#FBF9F5);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:12px 0;word-break:break-all}
+.inv-link code{font-size:13px}
+.inv-acts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.inv-acts .btn{text-decoration:none}

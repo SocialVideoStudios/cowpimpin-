@@ -46,8 +46,11 @@ export default function AdminApp() {
       setAuth({ state: 'down', error: e.message });
     }
   }, []);
-  useEffect(() => { check(); }, [check]);
+  const [joining, setJoining] = useState(false);
+  useEffect(() => { setJoining(window.location.pathname.startsWith('/admin/join')); check(); }, [check]);
 
+  // Someone opening an invite link sets up their login first.
+  if (joining) return <Join onDone={(user) => { window.history.replaceState(null, '', '/admin'); setJoining(false); setAuth({ state: 'in', user }); }} />;
   if (auth.state === 'loading') return <div className="gate"><p className="muted">Loading…</p></div>;
   if (auth.state === 'down') return <DbDown msg={auth.error} retry={check} />;
   if (auth.state === 'setup' || auth.state === 'login') return <Gate mode={auth.state} onDone={(user) => setAuth({ state: 'in', user })} />;
@@ -104,7 +107,48 @@ function Gate({ mode, onDone }) {
         {setup && <label className="field"><span className="field-l">Password again</span><input type="password" value={v.password2} onChange={set('password2')} autoComplete="new-password" required /></label>}
         {err && <p className="form-err" role="alert">{err}</p>}
         <button className="btn btn-primary btn-full" type="submit" disabled={busy}>{busy ? 'One moment…' : setup ? 'Create owner account' : 'Sign in'}</button>
-        {!setup && <p className="muted small">Forgot your password? Ask the owner to reset it in Settings › Team.</p>}
+        {!setup && <p className="muted small">Forgot your password? Ask the owner to reset it in Settings › Team. New here? Ask an admin for an invite link.</p>}
+      </form>
+    </div>
+  );
+}
+
+function Join({ onDone }) {
+  const [code] = useState(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('code') || '' : ''));
+  const [inv, setInv] = useState(null);
+  const [bad, setBad] = useState('');
+  const [v, setV] = useState({ name: '', password: '', password2: '' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api(`/api/invite?code=${encodeURIComponent(code)}`).then((r) => { setInv(r.invite); setV((p) => ({ ...p, name: r.invite.name || '' })); }).catch((e) => setBad(e.message));
+  }, [code]);
+  const set = (k) => (e) => setV((p) => ({ ...p, [k]: e.target.value }));
+  async function submit(e) {
+    e.preventDefault(); setErr('');
+    if (v.password !== v.password2) { setErr("The passwords don't match."); return; }
+    setBusy(true);
+    try { const r = await api('/api/invite', { method: 'POST', body: { code, ...v } }); onDone(r.user); }
+    catch (x) { setErr(x.message); setBusy(false); }
+  }
+  if (bad) return (
+    <div className="gate"><div className="gate-card form"><Brand dark /><h1>Invite link not working</h1><p className="muted">{bad}</p>
+      <a className="btn btn-primary btn-full" href="/admin">Go to sign in</a></div></div>
+  );
+  if (!inv) return <div className="gate"><p className="muted">Loading…</p></div>;
+  const role = inv.role === 'admin' ? 'an admin' : 'a team member';
+  return (
+    <div className="gate">
+      <form className="gate-card form" onSubmit={submit} data-champion-form="off" noValidate>
+        <Brand dark />
+        <h1>Join the CowPimpin’ team</h1>
+        <p className="muted">{inv.invited_by ? `${inv.invited_by} invited you` : 'You’re invited'} to the CowPimpin’ manager as {role}. Set up your login below.</p>
+        <label className="field"><span className="field-l">Email</span><input type="email" value={inv.email} readOnly autoComplete="username" /><small>You’ll sign in with this email.</small></label>
+        <label className="field"><span className="field-l">Your name</span><input value={v.name} onChange={set('name')} autoComplete="name" required /></label>
+        <label className="field"><span className="field-l">Choose a password</span><input type="password" value={v.password} onChange={set('password')} autoComplete="new-password" required /><small>At least 10 characters.</small></label>
+        <label className="field"><span className="field-l">Password again</span><input type="password" value={v.password2} onChange={set('password2')} autoComplete="new-password" required /></label>
+        {err && <p className="form-err" role="alert">{err}</p>}
+        <button className="btn btn-primary btn-full" type="submit" disabled={busy}>{busy ? 'One moment…' : 'Create my login'}</button>
       </form>
     </div>
   );

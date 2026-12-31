@@ -153,14 +153,20 @@ function Terms() {
 function Team() {
   const { user, say } = useAdmin();
   const [rows, setRows] = useState(null);
-  const [adding, setAdding] = useState(false);
+  const [invites, setInvites] = useState([]);
+  const [inviting, setInviting] = useState(false);
+  const [sent, setSent] = useState(null);
   const [reset, setReset] = useState(null);
   const owner = user.role === 'owner';
-  async function load() { try { const r = await api('/api/team'); setRows(r.rows); } catch (e) { say(e.message, true); } }
+  const canInvite = owner || user.role === 'admin';
+  async function load() {
+    try { const r = await api('/api/team'); setRows(r.rows); } catch (e) { say(e.message, true); }
+    if (canInvite) try { const r = await api('/api/invites'); setInvites(r.rows); } catch { /* ignore */ }
+  }
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <div className="bar-row"><p className="muted">Each person signs in with their own email and password. {owner ? 'Only you (the owner) can add people or reset passwords.' : 'Ask the owner to add people or reset passwords.'}</p>{owner && <Btn onClick={() => setAdding(true)}>+ Add a team member</Btn>}</div>
+      <div className="bar-row"><p className="muted">Each person signs in with their own email and password. {canInvite ? 'Invite someone and they set up their own login.' : 'Ask the owner or an admin to invite people.'}</p>{canInvite && <Btn onClick={() => setInviting(true)}>+ Invite someone</Btn>}</div>
       <Card pad={false}>
         <Table minWidth={640} rows={rows || []} empty={<Empty title={rows ? 'Nobody yet.' : 'Loading…'} />}
           cols={[
@@ -176,23 +182,39 @@ function Team() {
               </span>) : null) },
           ]} />
       </Card>
+      {canInvite && invites.length > 0 && (
+        <Card title="Waiting to join" pad={false}>
+          <Table minWidth={560} rows={invites}
+            cols={[
+              { key: 'email', label: 'Invited', w: '40%', render: (r) => <TwoLine main={r.name || r.email} sub={r.name ? r.email : null} /> },
+              { key: 'role', label: 'Role', w: '15%', render: (r) => <Badge kind="gray">{r.role === 'admin' ? 'Admin' : 'Staff'}</Badge> },
+              { key: 'by', label: 'Sent', w: '25%', render: (r) => <TwoLine main={ago(r.created_at)} sub={`${r.invited_by_name ? `by ${r.invited_by_name} · ` : ''}link works until ${new Date(r.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`} /> },
+              { key: 'a', label: '', w: '20%', render: (r) => (
+                <span className="acts">
+                  <button type="button" className="linkbtn" onClick={() => setInviting({ email: r.email, name: r.name || '', role: r.role })}>New link</button>
+                  <button type="button" className="linkbtn muted-link" onClick={async () => { if (!(await ask({ title: `Cancel the invite for ${r.name || r.email}?`, body: 'Their link stops working.', ok: 'Cancel invite', danger: true }))) return; try { await api('/api/invites', { method: 'POST', body: { t: 'cancel', id: r.id } }); say('Invite canceled.'); load(); } catch (x) { say(x.message, true); } }}>Cancel</button>
+                </span>) },
+            ]} />
+        </Card>
+      )}
       <Card title="What each role can do">
         <ul className="plain">
-          <li><strong>Owner:</strong> everything, plus adding people, roles and password resets.</li>
-          <li><strong>Admin:</strong> everything except managing the team. Can change settings and deal terms.</li>
-          <li><strong>Staff:</strong> listings, buyers, sellers, deals and money. Can't change settings.</li>
+          <li><strong>Owner:</strong> everything, plus roles, password resets and removing people.</li>
+          <li><strong>Admin:</strong> everything except roles, password resets and removing people. Can invite admins and staff, and change settings and deal terms.</li>
+          <li><strong>Staff:</strong> listings, buyers, sellers, deals and money. Can't change settings or invite people.</li>
         </ul>
       </Card>
-      {adding && (
-        <Modal title="Add a team member" onClose={() => setAdding(false)}>
-          <RecordForm fields={[
-            { k: 'name', label: 'Name', req: true }, { k: 'email', label: 'Email', type: 'email', req: true },
-            { k: 'role', label: 'Role', type: 'select', options: [{ value: 'staff', label: 'Staff' }, { value: 'admin', label: 'Admin' }], blank: false, default: 'staff' },
-            { k: 'password', label: 'Starting password', type: 'password', req: true, hint: 'At least 10 characters. Give it to them in person or by phone; they can change it in My account.' },
-          ]} onCancel={() => setAdding(false)} submitLabel="Add person"
-            onSubmit={async (v) => { await api('/api/team', { method: 'POST', body: v }); say(`${v.name} can sign in now.`); setAdding(false); load(); }} />
+      {inviting && (
+        <Modal title="Invite someone" onClose={() => setInviting(false)}>
+          <RecordForm initial={typeof inviting === 'object' ? inviting : { role: 'admin' }} fields={[
+            { k: 'email', label: 'Their email', type: 'email', req: true, hint: 'They’ll sign in with this email.' },
+            { k: 'name', label: 'Their name', hint: 'Optional. They can change it.' },
+            { k: 'role', label: 'Role', type: 'seg', options: [{ value: 'admin', label: 'Admin' }, { value: 'staff', label: 'Staff' }], default: 'admin' },
+          ]} onCancel={() => setInviting(false)} submitLabel="Create invite link"
+            onSubmit={async (v) => { const r = await api('/api/invites', { method: 'POST', body: v }); setInviting(false); setSent({ ...r.row, link: `${window.location.origin}${r.path}` }); load(); }} />
         </Modal>
       )}
+      {sent && <InviteSent invite={sent} from={user.name} onClose={() => setSent(null)} />}
       {reset && (
         <Modal title={`Reset password for ${reset.name}`} onClose={() => setReset(null)}>
           <RecordForm fields={[{ k: 'password', label: 'New password', type: 'password', req: true, hint: 'At least 10 characters.' }]} onCancel={() => setReset(null)} submitLabel="Set password"
@@ -200,6 +222,29 @@ function Team() {
         </Modal>
       )}
     </>
+  );
+}
+
+// The link, shown once, with easy ways to send it.
+function InviteSent({ invite, from, onClose }) {
+  const { say } = useAdmin();
+  const who = invite.name ? invite.name.split(' ')[0] : '';
+  const role = invite.role === 'admin' ? 'an admin' : 'a team member';
+  const msg = `${who ? `Hi ${who}, ` : ''}${from ? `${from.split(' ')[0]} here. ` : ''}I've added you to the CowPimpin' manager as ${role}. Tap this link to set up your login (it works for 7 days): ${invite.link}`;
+  const mail = `mailto:${encodeURIComponent(invite.email)}?subject=${encodeURIComponent("You're invited to the CowPimpin' manager")}&body=${encodeURIComponent(msg)}`;
+  const sms = `sms:?&body=${encodeURIComponent(msg)}`;
+  return (
+    <Modal title="Invite ready" onClose={onClose}>
+      <p>Send this link to <strong>{invite.name || invite.email}</strong>. It works once, for 7 days.</p>
+      <div className="inv-link"><code>{invite.link}</code></div>
+      <div className="inv-acts">
+        <Btn onClick={async () => { await copyText(invite.link); say('Link copied.'); }}>Copy link</Btn>
+        <a className="btn btn-ghost" href={mail}>Email it</a>
+        <a className="btn btn-ghost" href={sms}>Text it</a>
+      </div>
+      <p className="muted small">For safety the link is only shown now. If it gets lost, make a new one from “Waiting to join.”</p>
+      <div className="form-actions"><span className="spacer" /><Btn kind="ghost" onClick={onClose}>Done</Btn></div>
+    </Modal>
   );
 }
 
