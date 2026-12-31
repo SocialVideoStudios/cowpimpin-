@@ -86,9 +86,6 @@ export default function Stats() {
         <Card title="From visit to lead"><Funnel f={s.funnel} /></Card>
       </div>
 
-      <Card title="Tap heat map" right={<span className="muted small">Where people tap on each page</span>}>
-        <Heat range={range} pages={s.pages} />
-      </Card>
 
       <div className="st-two">
         <Card title="Where they came from">
@@ -320,110 +317,6 @@ function LinkMaker() {
         <Btn small onClick={async () => { await copyText(url); }}>Copy link</Btn>
       </div>
       <code className="st-url">{url}</code>
-    </div>
-  );
-}
-
-// The page itself with a glow where people tap, for computer or phone.
-function Heat({ range, pages }) {
-  const opts = useMemo(() => {
-    const ps = pages.map((p) => p.path);
-    for (const p of Object.keys(PAGE_NAMES)) if (!ps.includes(p)) ps.push(p);
-    return ps;
-  }, [pages]);
-  const [path, setPath] = useState('/');
-  const [device, setDevice] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 700 ? 'Phone' : 'Computer'));
-  const [h, setH] = useState(null);
-  const [ready, setReady] = useState(0);
-  const frame = useRef(null);
-  const canvas = useRef(null);
-  const wrap = useRef(null);
-  const [scale, setScale] = useState(0.5);
-  const W = device === 'Phone' ? 390 : 1280;
-  const VH = device === 'Phone' ? 760 : 800;
-  useEffect(() => { let on = true; setH(null); api(`/api/stats?heat=1&range=${range}&path=${encodeURIComponent(path)}&device=${device}`).then((r) => on && setH(r)).catch(() => on && setH({ points: [], taps: 0, top: [], scroll: { total: 0 } })); return () => { on = false; }; }, [range, path, device]);
-  useEffect(() => {
-    const fit = () => { if (wrap.current) setScale(Math.min(1, (wrap.current.clientWidth - 2) / W)); };
-    fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit);
-  }, [W]);
-  // The heat layer lives inside the previewed page, so it scrolls with it.
-  function loaded() {
-    canvas.current = null;
-    try {
-      const d = frame.current.contentDocument;
-      const st = d.createElement('style');
-      st.textContent = '.reveal,[data-reveal],.fx,.in{opacity:1!important;transform:none!important}.float-call{display:none!important}html{scroll-behavior:auto!important}';
-      d.head.appendChild(st);
-      const block = (e) => { if (e.type !== 'wheel' && e.type !== 'scroll') { e.preventDefault(); e.stopPropagation(); } };
-      ['click', 'submit', 'mousedown', 'touchend'].forEach((t) => d.addEventListener(t, block, true));
-      const c = d.createElement('canvas');
-      c.setAttribute('aria-hidden', 'true');
-      c.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:2147483647';
-      d.body.appendChild(c);
-      canvas.current = c;
-      setTimeout(() => setReady((x) => x + 1), 700);
-    } catch { /* can't reach into the page */ }
-  }
-  useEffect(() => {
-    const c = canvas.current; if (!c || !h || !c.isConnected) return;
-    try {
-    const d = c.ownerDocument;
-    const docH = Math.min(16000, Math.max(d.documentElement.scrollHeight, d.body.scrollHeight));
-    const docW = d.documentElement.clientWidth || W;
-    if (docH < 50 || docW < 50) { const t = setTimeout(() => setReady((x) => x + 1), 600); return () => clearTimeout(t); }
-    c.width = docW; c.height = docH; c.style.width = `${docW}px`; c.style.height = `${docH}px`;
-    const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, docW, docH);
-    if (!h.points.length) return;
-    // Density: soft circles added up, then colored cool to hot by how many taps overlap.
-    const R = device === 'Phone' ? 22 : 30;
-    const max = Math.max(...h.points.map((p) => p.c));
-    for (const p of h.points) {
-      const px = p.x * docW, py = p.y;
-      const grd = g.createRadialGradient(px, py, 0, px, py, R);
-      const a = Math.min(1, 0.3 + 0.7 * (p.c / max));
-      grd.addColorStop(0, `rgba(0,0,0,${a})`); grd.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = grd; g.fillRect(px - R, py - R, R * 2, R * 2);
-    }
-    const img = g.getImageData(0, 0, docW, docH); const px = img.data;
-    const stops = [[0, [40, 90, 255]], [0.35, [40, 200, 120]], [0.65, [255, 220, 40]], [1, [230, 40, 30]]];
-    const ramp = (v) => { for (let i = 1; i < stops.length; i++) if (v <= stops[i][0]) { const [a0, c0] = stops[i - 1]; const [a1, c1] = stops[i]; const f = (v - a0) / (a1 - a0); return c0.map((x, j) => Math.round(x + (c1[j] - x) * f)); } return stops[stops.length - 1][1]; };
-    for (let i = 0; i < px.length; i += 4) {
-      const a = px[i + 3] / 255; if (!a) continue;
-      const [r, gg, b] = ramp(Math.min(1, a * 1.3)); px[i] = r; px[i + 1] = gg; px[i + 2] = b; px[i + 3] = Math.round(Math.min(1, a * 1.6) * 200);
-    }
-    g.putImageData(img, 0, 0);
-    } catch { /* the preview went away mid-draw */ }
-  }, [h, ready, W, device]);
-  useEffect(() => { canvas.current = null; }, [path, device]);
-  const sc = h?.scroll;
-  return (
-    <div className="st-heat">
-      <div className="st-heat-bar">
-        <select value={path} onChange={(e) => setPath(e.target.value)} aria-label="Page">{opts.map((p) => <option key={p} value={p}>{pageName(p)}</option>)}</select>
-        <Chips options={['Computer', 'Phone']} value={device} onChange={setDevice} />
-        <span className="muted small">{h ? `${fmt(h.taps)} tap${h.taps === 1 ? '' : 's'}` : 'Loading…'}</span>
-      </div>
-      <div className="st-heat-body">
-        <div className="st-heat-view" ref={wrap}>
-          <div className="st-heat-stage" style={{ width: W * scale, height: VH * scale }}>
-            <div style={{ width: W, height: VH, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
-              <iframe ref={frame} key={`${path}-${device}`} src={path} title={`${pageName(path)} with taps`} onLoad={loaded} style={{ width: W, height: VH, border: 0, display: 'block' }} />
-            </div>
-          </div>
-          <p className="muted small">Scroll inside the page to see taps further down.</p>
-        </div>
-        <aside className="st-heat-side">
-          <h4>How far they scrolled</h4>
-          {sc && sc.total ? (
-            <ul className="st-scroll">{[['A quarter', sc.s25], ['Halfway', sc.s50], ['Three quarters', sc.s75], ['The bottom', sc.s100]].map(([k, v]) => (
-              <li key={k}><span>{k}</span><strong>{pct(v, sc.total)}%</strong><span className="st-bar-track"><span style={{ width: `${pct(v, sc.total)}%` }} /></span></li>
-            ))}</ul>
-          ) : <p className="muted small">No views of this page on a {device.toLowerCase()} yet.</p>}
-          <h4>Most tapped here</h4>
-          {h?.top?.length ? <ul className="st-toptaps">{h.top.map((x, i) => <li key={i}><span>{x.label}</span><strong>{fmt(x.c)}</strong></li>)}</ul> : <p className="muted small">No taps yet.</p>}
-          <div className="st-legend"><span className="muted small">Few taps</span><span className="st-ramp hot" aria-hidden="true" /><span className="muted small">Lots</span></div>
-        </aside>
-      </div>
     </div>
   );
 }
