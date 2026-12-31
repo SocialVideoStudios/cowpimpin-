@@ -220,6 +220,13 @@
           </select></label>
         <label>Who sent you?<input name="referred_by" placeholder="Their name"></label>
       </div>
+      <div class="ref-more" hidden>
+        <p class="ref-note">How can Clay reach them? He pays the $50/head finder's fee when the sale closes.</p>
+        <div class="field-row">
+          <label>Their phone<input name="referred_by_phone" type="tel" autocomplete="off" inputmode="tel" placeholder="(979) 555-0123"></label>
+          <label>Their email<input name="referred_by_email" type="email" autocomplete="off" placeholder="Optional"></label>
+        </div>
+      </div>
       <label><span class="msg-buy">Anything else Clay should know?</span><span class="msg-other" hidden>Tell Clay about it</span><textarea name="message" rows="4" placeholder="Weights, age, breed, when you need them…"></textarea></label>
       <input type="text" name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
       <button type="submit" class="btn btn-rust btn-full">Send to Clay</button>
@@ -350,6 +357,13 @@
       <label>Where did you find us?
         <select name="source"><option value="">Choose one…</option><option>Facebook</option><option>Cattle Alert</option><option>Instagram</option><option>TikTok</option><option>YouTube</option><option>A friend or referral</option><option>Google</option><option>Other</option></select></label>
       <label>Who sent you?<input name="referred_by" placeholder="Their name"></label>
+    </div>
+    <div class="ref-more" hidden>
+      <p class="ref-note">How can Clay reach them? He pays the $50/head finder's fee when the sale closes.</p>
+      <div class="field-row">
+        <label>Their phone<input name="referred_by_phone" type="tel" autocomplete="off" inputmode="tel" placeholder="(979) 555-0123"></label>
+        <label>Their email<input name="referred_by_email" type="email" autocomplete="off" placeholder="Optional"></label>
+      </div>
     </div>
     <div class="field-row">
       <label>What kind of cattle?

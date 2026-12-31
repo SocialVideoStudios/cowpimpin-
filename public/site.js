@@ -106,8 +106,8 @@
     e.preventDefault();
     if (!form.checkValidity()) {
       msg.style.color = '#9A3F1C';
-      msg.textContent = 'Please add your name and phone so Clay can reach you.';
       var bad = form.querySelector(':invalid');
+      msg.textContent = bad && bad.name === 'referred_by_phone' ? "Add the phone number for the person who sent you, so Clay can pay their finder's fee." : 'Please add your name and phone so Clay can reach you.';
       if (bad) bad.focus();
       return;
     }
@@ -155,7 +155,7 @@
     var m = f.querySelector('.form-msg');
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (!f.checkValidity()) { m.style.color = '#9A3F1C'; m.textContent = 'Please fill in the boxes marked above so Clay can reach you.'; var bad = f.querySelector(':invalid'); if (bad) bad.focus(); return; }
+      if (!f.checkValidity()) { m.style.color = '#9A3F1C'; var bad = f.querySelector(':invalid'); m.textContent = bad && bad.name === 'referred_by_phone' ? "Add the phone number for the person who sent you, so Clay can pay their finder's fee." : 'Please fill in the boxes marked above so Clay can reach you.'; if (bad) bad.focus(); return; }
       var btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Sending…';
       fetch('/api/public/inquiry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(f).entries())) })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || ''); }); })
@@ -171,3 +171,16 @@
     });
   });
 })();
+
+// "Who sent you?": once a name is typed, ask for their phone (and email) so Clay can pay the finder's fee.
+document.querySelectorAll('input[name="referred_by"]').forEach(function (inp) {
+  var form = inp.form, more = form && form.querySelector('.ref-more');
+  if (!more) return;
+  var phone = more.querySelector('input[name="referred_by_phone"]');
+  function sync() {
+    var on = /\S/.test(inp.value) && !/^(no|none|n\/a|nobody|-)$/i.test(inp.value.trim());
+    more.hidden = !on; if (phone) phone.required = on;
+  }
+  inp.addEventListener('input', sync); sync();
+  form.addEventListener('reset', function () { setTimeout(sync, 0); });
+});

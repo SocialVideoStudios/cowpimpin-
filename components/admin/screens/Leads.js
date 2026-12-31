@@ -106,7 +106,7 @@ function LeadCard({ l, dragging, onDrag, onEdit, onMove }) {
       {what && <p className="small"><strong>{what}</strong></p>}
       {l.wants && <p className="muted small clamp3">{l.wants}</p>}
       <p className="muted small">{[l.source, ago(l.created_at)].filter(Boolean).join(' · ')}</p>
-      {hasRef(l) && <p className="ref-line">Referred by <strong>{l.referrer}</strong></p>}
+      {hasRef(l) && <p className="ref-line">Referred by <strong>{l.referrer}</strong>{l.referrer_phone ? <> · <a href={`tel:${l.referrer_phone}`}>{l.referrer_phone}</a></> : null}</p>}
       {m.length > 0 && <p className="match-hint">Matches: {m.map((x) => x.name).join(', ')}</p>}
       {cid && l.status !== 'Won' && <p className="small ok-text">Already a {k.toLowerCase()} on file.</p>}
       <div className="pl-foot">

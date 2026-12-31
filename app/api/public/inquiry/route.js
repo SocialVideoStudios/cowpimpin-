@@ -75,7 +75,7 @@ export async function POST(req) {
       const head = num(b.head);
       const kind = cut(b.kind, 60);
       await addLead({
-        kind: 'Seller', name, phone, email, source: 'Website', referrer: cut(b.referred_by, 120) || 'None',
+        kind: 'Seller', name, phone, email, source: 'Website', referrer: cut(b.referred_by, 120) || 'None', referrer_phone: cut(b.referred_by_phone, 40), referrer_email: cut(b.referred_by_email, 160),
         head, town: cut(b.location, 120), weight: cut(b.weight, 40),
         wants: [kind, cut(b.message || b.notes, 2000)].filter(Boolean).join('. '),
       });
@@ -97,7 +97,7 @@ export async function POST(req) {
     const source = /referral|friend/i.test(cut(b.source, 60)) ? 'Referral' : cut(b.source, 60) || 'Website';
     const summary = [kind && kind !== 'Not sure yet' ? kind : '', head ? `${head} head` : '', town ? `near ${town}` : ''].filter(Boolean).join(', ');
     await addLead({
-      kind: 'Buyer', name, phone, email, town, source, referrer: cut(b.referred_by, 120) || 'None',
+      kind: 'Buyer', name, phone, email, town, source, referrer: cut(b.referred_by, 120) || 'None', referrer_phone: cut(b.referred_by_phone, 40), referrer_email: cut(b.referred_by_email, 160),
       wants: [summary ? `${summary}.` : '', cut(b.message, 2000)].filter(Boolean).join(' '), categories: KINDS[kind] || null, head,
     });
     return json({ ok: true });

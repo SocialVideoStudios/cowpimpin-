@@ -62,6 +62,13 @@
       </div>
       <label>Where are they?<input name="location" placeholder="Town, TX"></label>
       <label>Who sent you to Clay?<input name="referred_by" placeholder="Optional"></label>
+      <div class="ref-more" hidden>
+        <p class="ref-note">How can Clay reach them? He pays the $50/head finder's fee when the sale closes.</p>
+        <div class="field-row">
+          <label>Their phone<input name="referred_by_phone" type="tel" autocomplete="off" inputmode="tel" placeholder="(979) 555-0123"></label>
+          <label>Their email<input name="referred_by_email" type="email" autocomplete="off" placeholder="Optional"></label>
+        </div>
+      </div>
       <label>Anything else Clay should know?<textarea name="message" rows="4" placeholder="Age, breed, bred to, calving window… Text Clay photos or video anytime."></textarea></label>
       <input type="text" name="hp" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
       <button type="submit" class="btn btn-rust btn-full">Send to Clay</button>
