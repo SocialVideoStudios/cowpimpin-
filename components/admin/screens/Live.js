@@ -30,7 +30,7 @@ export default function Live() {
   }
   async function goLive(on) {
     if (on && !form.source.trim()) { say('Add the YouTube channel ID or link first.', true); document.getElementById('live-src')?.focus(); return; }
-    if (!on && !(await ask({ title: 'Go off the air?', body: 'The video comes off the home page and the chat closes. Comments stay.', ok: 'Go off the air' }))) return;
+    if (!on && !(await ask({ title: 'Go off the air?', body: 'The video comes off the home page. The chat stays open.', ok: 'Go off the air' }))) return;
     await save({ on, source: form.source, title: form.title, next: form.next }, on ? 'You’re live on the website.' : 'Off the air.');
   }
   async function act(t, id) { try { await api('/api/live', { method: 'POST', body: { t, id } }); await load(); } catch (e) { say(e.message, true); } }
@@ -71,7 +71,7 @@ export default function Live() {
               <input value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} placeholder="Saturday at 10am" maxLength={120} />
               <small>Shows on the home page while you’re off the air.</small></label>
             <div className="lv-row">
-              <label className="lv-check"><input type="checkbox" checked={s.chat} onChange={(e) => save({ chat: e.target.checked }, e.target.checked ? 'Chat is open while you’re live.' : 'Chat is closed.')} /> Let people comment while you’re live</label>
+              <label className="lv-check"><input type="checkbox" checked={s.chat} onChange={(e) => save({ chat: e.target.checked }, e.target.checked ? 'Chat is open.' : 'Chat is closed.')} /> Let people chat and react on the home page, live or not</label>
               <span className="spacer" />
               <Btn disabled={busy || !changed} onClick={() => save({ source: form.source, title: form.title, next: form.next }, 'Saved.')}>Save</Btn>
             </div>

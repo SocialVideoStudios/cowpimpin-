@@ -35,7 +35,7 @@ export async function GET(req) {
     ? Object.fromEntries((await query(`SELECT kind, count(*) c FROM live_reactions WHERE at >= $1 GROUP BY kind`, [s.started_at])).rows.map((r) => [r.kind, Number(r.c)]))
     : {};
   return json({
-    live: { on: s.on, embed: youtubeEmbed(s.source), title: s.title, next: s.next, chat: s.on && s.chat },
+    live: { on: s.on, embed: youtubeEmbed(s.source), title: s.title, next: s.next, chat: s.chat },
     viewers: s.on ? await viewersNow() : 0,
     comments, likes, hidden, reactions, lastR, totals,
   });
@@ -49,7 +49,7 @@ export async function POST(req) {
   const ip = ipOf(req);
   const s = await liveSettings();
   if (b.t === 'comment') {
-    if (!s.on || !s.chat) return fail('The chat opens when Clay goes live.');
+    if (!s.chat) return fail('The chat is closed right now.');
     const name = cut(b.name, 40).replace(/https?:\/\/\S+/g, '');
     if (!name) return fail('Add your name first.');
     const c = cleanComment(b.body);

@@ -76,7 +76,10 @@
     if (isLive !== nowLive) { isLive = nowLive; schedule(); }
   }
 
+  var inView = false, lastPoll = 0;
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { inView = es[0].isIntersecting; if (inView) poll(); }).observe(root);
   function poll() {
+    lastPoll = Date.now();
     fetch('/api/public/live?after=' + lastId + '&r=' + lastR + '&vid=' + encodeURIComponent(vid), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
@@ -86,14 +89,15 @@
         if (!first && document.visibilityState === 'visible') (d.reactions || []).slice(0, 25).forEach(function (k, i) { setTimeout(function () { float(k); }, i * 120); });
         lastR = Math.max(lastR, Number(d.lastR) || 0);
         first = false;
-        if (!feed.children.length) feed.innerHTML = '<li class="live-empty">' + (isLive ? 'No comments yet. Say howdy 👋' : 'Comments from the last live show up here.') + '</li>';
+        if (!feed.children.length) feed.innerHTML = '<li class="live-empty">' + 'No comments yet. Say howdy 👋' + '</li>';
         else { var em = feed.querySelector('.live-empty'); if (em) em.remove(); }
       })
       .catch(function () {});
   }
   function schedule() {
     clearInterval(timer);
-    timer = setInterval(function () { if (document.visibilityState === 'visible') poll(); }, isLive ? 2500 : 30000);
+    // Quick while the chat is on screen or Clay is live; slow when nobody's looking at it.
+    timer = setInterval(function () { if (document.visibilityState === 'visible' && (isLive || inView)) poll(); else if (document.visibilityState === 'visible' && Date.now() - lastPoll > 30000) poll(); }, 2500);
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') poll(); });
   setInterval(function () { feed.querySelectorAll('.live-ago').forEach(function (s) { s.textContent = ago(s.dataset.at); }); }, 30000);
