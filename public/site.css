@@ -589,3 +589,8 @@ body.pop-open{overflow:hidden}
   .live-off-p{font-size:15px}
 }
 @media (max-width:560px){.live-off{padding:18px}.live-off-in{gap:8px}.live-off-p{display:none}.live-react button{width:38px;height:38px;font-size:18px}}
+/* The quick-facts card floats between the hero and Clay Live: run the dark band up behind it. */
+.hero{z-index:1}
+.facts{z-index:3}
+.facts + .live{margin-top:-300px;padding-top:380px}
+@media (max-width:900px){.facts + .live{padding-top:356px}}
