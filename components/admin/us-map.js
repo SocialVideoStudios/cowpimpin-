@@ -14,7 +14,7 @@ const path = geoPath();
 // Same projection the pre-drawn map uses, so towns land in the right spot.
 const proj = geoAlbersUsa().scale(1300).translate([487.5, 305]);
 
-export default function UsMap({ regions, cities }) {
+export default function UsMap({ regions, cities, unit = 'visitor', dotsNote = true }) {
   const [tip, setTip] = useState(null);
   const box = useRef(null);
   const at = (e, t, c) => { const r = box.current.getBoundingClientRect(); setTip({ x: e.clientX - r.left, y: e.clientY - r.top, t, c }); };
@@ -25,7 +25,7 @@ export default function UsMap({ regions, cities }) {
   const shade = (c) => (c ? `rgba(180,83,42,${(0.15 + 0.85 * Math.sqrt(c / max)).toFixed(2)})` : 'var(--map-empty, #EFE9E0)');
   return (
     <div className="us-map" ref={box} onMouseLeave={() => setTip(null)}>
-      <svg viewBox="0 0 975 610" role="img" aria-label="Map of visitors by state">
+      <svg viewBox="0 0 975 610" role="img" aria-label={`Map of ${unit}s by state`}>
         {states.map((f) => {
           const c = byName.get(f.properties.name) || 0;
           return <path key={f.id} d={path(f)} fill={shade(c)} className="um-state"
@@ -37,8 +37,8 @@ export default function UsMap({ regions, cities }) {
             onMouseMove={(e) => { e.stopPropagation(); at(e, `${c.k}${c.region ? `, ${c.region}` : ''}`, c.c); }} onClick={(e) => { e.stopPropagation(); at(e, `${c.k}${c.region ? `, ${c.region}` : ''}`, c.c); }} />
         ))}
       </svg>
-      {tip && <div className="um-tip" style={{ left: tip.x, top: tip.y }}><strong>{tip.t}</strong><span>{tip.c} visitor{tip.c === 1 ? '' : 's'}</span></div>}
-      <div className="st-legend"><span className="muted small">Fewer visitors</span><span className="st-ramp" aria-hidden="true" /><span className="muted small">More</span><span className="small muted">· dots are towns</span></div>
+      {tip && <div className="um-tip" style={{ left: tip.x, top: tip.y }}><strong>{tip.t}</strong><span>{tip.c} {unit}{tip.c === 1 ? '' : 's'}</span></div>}
+      <div className="st-legend"><span className="muted small">Fewer {unit}s</span><span className="st-ramp" aria-hidden="true" /><span className="muted small">More</span>{dotsNote && <span className="small muted">· dots are towns</span>}</div>
     </div>
   );
 }

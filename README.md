@@ -62,6 +62,8 @@ the admin are the team's working inventory; the HerdYard link for each one can b
   service (for example Twilio). Until then it can be copied or opened in Messages.
 - **Market prices** are entered by hand from USDA reports and sale barn results.
 - **Catalog import** takes CSV files (save Excel or Google Sheets as CSV first).
+- **Phone calls** (`/admin/calls`) come from the Sandhills call log export. Upload the CSV once a month;
+  calls already uploaded are matched by their Sandhills call id and not counted twice.
 
 ## Run it yourself
 

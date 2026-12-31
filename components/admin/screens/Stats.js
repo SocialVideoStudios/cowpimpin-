@@ -233,7 +233,7 @@ function Trend({ rows, hourly, days }) {
 }
 
 // Horizontal bars: label, count, share of the biggest.
-function Bars({ title, rows, max = 10, unit, empty, showPct, total }) {
+export function Bars({ title, rows, max = 10, unit, empty, showPct, total }) {
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, max);
   const top = Math.max(1, ...rows.map((r) => r.c));
