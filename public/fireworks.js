@@ -1,5 +1,5 @@
 /* CowPimpin' New Year fireworks, 2027.
-   Plays on every page load through the end of January 5 (Eastern time), then switches itself off.
+   Plays on the home page (once per visit, and again on a full refresh) through the end of January 5 (Eastern time), then switches itself off.
    Add ?fireworks to any address to preview it anytime. One file, no outside libraries. */
 (function () {
   'use strict';
@@ -14,6 +14,17 @@
   if (navigator.webdriver) return;
   if (/bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|quora link|whatsapp|telegram|discord|slack|preview|lighthouse|headless|pingdom|uptime|monitor|phantom|puppeteer|playwright|selenium/i.test(navigator.userAgent || '')) return;
   if (location.pathname.indexOf('/admin') === 0) return;
+
+  // Home page only. Plays once per visit; after that, only on a full refresh of the home page.
+  var home = /^\/(index(\.html)?)?$/.test(location.pathname);
+  if (!forced) {
+    if (!home) return;
+    var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+    var reload = nav.type ? nav.type === 'reload' : (performance.navigation && performance.navigation.type === 1);
+    var seen = false; try { seen = sessionStorage.getItem('cp-fw-2027') === '1'; } catch (e) {}
+    if (seen && !reload) return;
+    try { sessionStorage.setItem('cp-fw-2027', '1'); } catch (e) {}
+  }
 
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var HEAD = '"Raleway", Arial, sans-serif', BODY = '"Lato", Arial, sans-serif';
