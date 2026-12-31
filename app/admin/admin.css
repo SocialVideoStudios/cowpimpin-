@@ -786,3 +786,28 @@ button.quick:disabled{opacity:.7;cursor:default}
 @media (max-width:1100px){.st-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.st-devices{grid-template-columns:repeat(3,minmax(0,1fr))}.st-heat-body{grid-template-columns:1fr}}
 @media (max-width:900px){.st-geo,.st-two{grid-template-columns:1fr}.st-two{gap:0}}
 @media (max-width:600px){.st-kpis{gap:8px}.st-devices{grid-template-columns:1fr 1fr}.st-split{grid-template-columns:1fr}.st-week-grid{grid-template-columns:28px repeat(24,minmax(0,1fr));gap:1px}.st-hr{font-size:8px}.st-busy{margin-left:0;flex-basis:100%}}
+
+/* ---------- Clay Live (manager) ---------- */
+.lv-air{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.lv-air.on{background:#FFF4F2;border-color:#F3C2BC}
+.lv-air-txt{display:flex;align-items:center;gap:12px}
+.lv-air-txt strong{display:block;font:800 17px var(--head)}
+.lv-air-txt span{color:var(--muted);font-size:14px}
+.lv-dot{width:12px;height:12px;border-radius:50%;background:#B8AFA4;flex:none}
+.lv-air.on .lv-dot{background:#E5322B;box-shadow:0 0 0 0 rgba(229,50,43,.5);animation:stpulse 1.6s infinite}
+.lv-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.lv-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lv-check{display:flex;align-items:center;gap:8px;font-size:14px}
+.lv-preview{margin-top:16px}
+.lv-frame{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#120D0A}
+.lv-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.lv-reacts{display:flex;gap:12px;flex-wrap:wrap;font-weight:700;margin:0 0 12px}
+.lv-say{display:flex;gap:8px;margin-bottom:12px}
+.lv-say input{flex:1;min-width:0;padding:9px 12px;border:1px solid var(--border);border-radius:9px;font:inherit}
+.lv-feed{list-style:none;margin:0;padding:0;max-height:560px;overflow-y:auto}
+.lv-feed li{display:flex;justify-content:space-between;gap:10px;padding:10px 4px;border-top:1px solid var(--line)}
+.lv-feed li p{margin:2px 0 0;overflow-wrap:anywhere}
+.lv-feed li.is-hidden{opacity:.5}
+.lv-feed li.is-clay{background:rgba(180,83,42,.06)}
+.lv-badge{font:800 10px var(--head);text-transform:uppercase;background:var(--rust);color:#fff;border-radius:4px;padding:1px 5px;margin-left:6px}
+@media (max-width:900px){.lv-grid{grid-template-columns:1fr}}

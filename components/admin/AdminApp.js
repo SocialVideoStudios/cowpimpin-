@@ -12,6 +12,7 @@ import Sellers from './screens/Sellers';
 import Pipeline from './screens/Pipeline';
 import Money from './screens/Money';
 import Stats from './screens/Stats';
+import Live from './screens/Live';
 import Referrals from './screens/Referrals';
 import Tools from './screens/Tools';
 import Settings from './screens/Settings';
@@ -26,6 +27,7 @@ const ICON = {
   deals: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18',
   money: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
   stats: 'M3 3v18h18M7 15l4-4 3 3 5-6',
+  live: 'M23 7l-7 5 7 5V7zM1 5h15v14H1z',
   referrals: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M22 11h-6',
   tools: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
@@ -109,7 +111,7 @@ function Gate({ mode, onDone }) {
 }
 
 const NAV = [
-  { group: 'Work', items: [{ id: 'dashboard', label: 'Dashboard', href: '/admin' }, { id: 'pipeline', label: 'Pipeline' }, { id: 'listings', label: 'Listings' }] },
+  { group: 'Work', items: [{ id: 'dashboard', label: 'Dashboard', href: '/admin' }, { id: 'pipeline', label: 'Pipeline' }, { id: 'listings', label: 'Listings' }, { id: 'live', label: 'Clay Live' }] },
   { group: 'People', items: [{ id: 'buyers', label: 'Buyers' }, { id: 'sellers', label: 'Sellers' }] },
   { group: 'Business', items: [{ id: 'referrals', label: 'Referrals' }, { id: 'money', label: 'Money' }, { id: 'stats', label: 'Site stats' }] },
   { group: 'Admin', items: [{ id: 'tools', label: 'Tools' }, { id: 'settings', label: 'Settings' }] },
@@ -256,6 +258,7 @@ function Shell({ user, onSignOut }) {
   else if (section === 'referrals') screen = <Referrals />;
   else if (section === 'money') screen = <Money />;
   else if (section === 'stats') screen = <Stats />;
+  else if (section === 'live') screen = <Live />;
   else if (section === 'tools') screen = <Tools />;
   else if (section === 'settings') screen = <Settings onSignOut={signOut} />;
   else screen = <Dashboard />;
